@@ -16,7 +16,6 @@ namespace SkyCD.Plugin.Feature.Loans.Models;
 public sealed class CatalogLoanService
 {
     internal const string HistoryProperty = "loan_history";
-    private static readonly string HistoryKey = CatalogItemPropertyKey.ForName(HistoryProperty);
     private readonly ICatalogService catalog;
     private readonly LoanRecordStore<BorrowerDocument> borrowers;
     private readonly IPluginDatabaseService storage;
@@ -33,7 +32,7 @@ public sealed class CatalogLoanService
         catalog.QueryDocuments().AsEnumerable().SelectMany(ReadHistory);
 
     internal static IReadOnlyList<LoanDocument> ReadHistory(CatalogRecord entry) =>
-        ReadHistory(entry.Properties.GetValueOrDefault(HistoryKey) as string);
+        ReadHistory(entry.Properties.GetValueOrDefault(HistoryProperty) as string);
 
     private static List<LoanDocument> ReadHistory(string? value) =>
         value is null ? [] : JsonSerializer.Deserialize<List<LoanDocument>>(value) ?? [];
