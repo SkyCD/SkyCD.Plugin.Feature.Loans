@@ -7,8 +7,6 @@ public sealed class LoanDocument
 {
     public string Id { get; init; } = string.Empty;
 
-    public string CatalogPath { get; set; } = string.Empty;
-
     public string EntryId { get; init; } = string.Empty;
 
     public string BorrowerId { get; init; } = string.Empty;

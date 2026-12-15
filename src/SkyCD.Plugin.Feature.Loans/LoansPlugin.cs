@@ -15,6 +15,7 @@ using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
+using SkyCD.Plugin.Feature.Loans.Exceptions;
 using SkyCD.Plugin.Feature.Loans.Import;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
@@ -30,7 +31,7 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// models, views and localization live in this assembly; the host only renders the contributions.
 /// </summary>
 public sealed class LoansPlugin :
-    IActivatablePluginCapability, ICatalogFeaturePluginCapability,
+    IPluginCapability, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability,
     IMenuPluginCapability, IPluginConfigurationCapability
 {
@@ -49,6 +50,8 @@ public sealed class LoansPlugin :
         registry?.RegisterCatalog(Catalogs);
     }
 
+    internal const string PluginId = "skycd.loans";
+
     private const string LendCommandId = "skycd.loans.lend";
     private const string ReturnCommandId = "skycd.loans.return";
     private const string EditCommandId = "skycd.loans.edit";
@@ -58,7 +61,6 @@ public sealed class LoansPlugin :
     private const string DetailsTabKey = "skycd.loans.details";
     private const string EntryIdProperty = "EntryId";
 
-    private readonly Dictionary<string, (string Borrower, bool Overdue)> activeLoans = new(StringComparer.Ordinal);
     private readonly ICatalogService? catalog;
     private readonly IPluginDatabaseService? storage;
     private CatalogLoanService? cachedService;
@@ -68,32 +70,6 @@ public sealed class LoansPlugin :
 
     /// <inheritdoc />
     public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
-
-    /// <inheritdoc />
-    public Task ActivateAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (catalog?.Session is { } session)
-        {
-            session.Changed += OnCatalogChanged;
-            OnCatalogChanged(this, EventArgs.Empty);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
-    public Task DeactivateAsync(CancellationToken cancellationToken = default)
-    {
-        if (catalog?.Session is { } session)
-        {
-            session.Changed -= OnCatalogChanged;
-        }
-
-        cachedService = null;
-        activeLoans.Clear();
-        return Task.CompletedTask;
-    }
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
@@ -141,20 +117,32 @@ public sealed class LoansPlugin :
     /// <inheritdoc />
     public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries)
     {
-        RefreshActiveLoans();
-        return activeLoans.Count == 0
-            ? []
-            : [.. entries.Where(entry => activeLoans.ContainsKey(entry.Id)).Select(entry =>
+        var service = Service();
+        if (service is null)
+        {
+            return [];
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var decorations = new List<EntryDecoration>();
+        foreach (var entry in entries)
+        {
+            if (GetActiveLoan(entry) is { } loan)
             {
-                var state = activeLoans[entry.Id];
-                return new EntryDecoration(
-                    entry.Id,
-                    getText(state.Overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge),
-                    "↗",
-                    state.Borrower,
-                    state.Overdue);
-            })];
+                var overdue = loan.IsOverdue(today);
+                decorations.Add(new EntryDecoration(entry.Id,
+                    getText(overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge), "↗",
+                    service.GetBorrowerName(loan.BorrowerId), overdue));
+            }
+        }
+
+        return decorations;
     }
+
+    private static LoanDocument? GetActiveLoan(CatalogRecord entry) =>
+        CatalogLoanService.ReadHistory(entry).Where(loan => loan.IsActive)
+            .OrderByDescending(loan => loan.LoanDate, StringComparer.Ordinal).ThenBy(loan => loan.Id, StringComparer.Ordinal)
+            .FirstOrDefault();
 
     /// <inheritdoc />
     public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() =>
@@ -163,30 +151,29 @@ public sealed class LoansPlugin :
             "skycd.loans.lentTo",
             getText(LoansKeys.LentTo),
             55,
-            entry => activeLoans.TryGetValue(entry.Id, out var state) ? state.Borrower : null)
+            entry => GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan.BorrowerId) : null)
     ];
 
     /// <inheritdoc />
     public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields()
     {
-        RefreshActiveLoans();
-        string? Borrower(string entryId) =>
-            activeLoans.TryGetValue(entryId, out var state) ? state.Borrower : null;
+        string? Borrower(CatalogRecord entry) =>
+            GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan.BorrowerId) : null;
         return
         [
             new(
                 "skycd.loans.active",
                 getText(LoansKeys.ActiveLoans),
-                entry => activeLoans.ContainsKey(entry.Id)),
+                entry => GetActiveLoan(entry) is not null),
             new(
                 "skycd.loans.overdue",
                 getText(LoansKeys.OverdueLoans),
-                entry => activeLoans.TryGetValue(entry.Id, out var state) && state.Overdue),
+                entry => GetActiveLoan(entry)?.IsOverdue(DateOnly.FromDateTime(DateTime.Today)) == true),
             new(
                 "skycd.loans.borrower",
                 getText(LoansKeys.Borrower),
-                entry => Borrower(entry.Id) is not null,
-                entry => Borrower(entry.Id))
+                entry => Borrower(entry) is not null,
+                entry => Borrower(entry))
         ];
     }
 
@@ -324,8 +311,29 @@ public sealed class LoansPlugin :
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        service.Return(active, DateOnly.FromDateTime(DateTime.Today));
-        Invalidate();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (active.Any(loan => LoanDocument.TryReadDate(loan.LoanDate, out var lent) && today < lent))
+        {
+            throw new LoanEditException();
+        }
+
+        var changed = false;
+        try
+        {
+            foreach (var loan in active)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await service.ReturnAsync(loan.EntryId, loan.Id, today);
+                changed = true;
+            }
+        }
+        finally
+        {
+            if (changed)
+            {
+                Invalidate();
+            }
+        }
         return true;
     }
 
@@ -367,16 +375,10 @@ public sealed class LoansPlugin :
             return null;
         }
 
-        return await Task.Run(() =>
-        {
-            var warnings = new ImportedLoanMapper(service).Import(entries);
-            if (warnings.Count > 0)
-            {
-                Invalidate();
-            }
-
-            return new ImportOutcome(warnings, entries.Count);
-        }, cancellationToken).ConfigureAwait(false);
+        await service.MigrateLegacyLoansAsync(entries, cancellationToken);
+        var warnings = await new ImportedLoanMapper(service).ImportAsync(entries, cancellationToken);
+        Invalidate();
+        return new ImportOutcome(warnings, entries.Count);
     }
 
     /// <inheritdoc />
@@ -424,49 +426,13 @@ public sealed class LoansPlugin :
         return sample.Count == 0 ? null : string.Join(", ", sample);
     }
 
-    private void OnCatalogChanged(object? sender, EventArgs args)
-    {
-        cachedService = null;
-        if (catalog?.Session is { IsOpen: true } session)
-        {
-            session.EnsureStatus(new CatalogStatusDefinition("status-loaned-out", "Loaned Out", "Lucide:Handshake",
-                "#F97316", [CatalogRecordKind.Media, CatalogRecordKind.File]));
-        }
-
-        Invalidate();
-    }
-
     private void Invalidate()
     {
-        activeLoans.Clear();
         DataChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private CatalogLoanService? Service()
-    {
-        if (catalog?.Session?.IsOpen != true || storage is null)
-        {
-            return null;
-        }
-
-        return cachedService ??= new CatalogLoanService(catalog, storage)
-        {
-            CatalogPath = catalog.OpenedCatalogPath ?? string.Empty
-        };
-    }
-
-    private void RefreshActiveLoans()
-    {
-        activeLoans.Clear();
-        if (Service() is not { } service)
-        {
-            return;
-        }
-
-        foreach (var (entryId, state) in service.GetActiveLoans(DateOnly.FromDateTime(DateTime.Today)))
-        {
-            activeLoans[entryId] = state;
-        }
-    }
+    private CatalogLoanService? Service() => catalog is null || storage is null
+        ? null
+        : cachedService ??= new CatalogLoanService(catalog, storage);
 
 }

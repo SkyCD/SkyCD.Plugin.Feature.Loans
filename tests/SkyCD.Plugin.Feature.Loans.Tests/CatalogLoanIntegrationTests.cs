@@ -22,7 +22,7 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 public sealed class CatalogLoanIntegrationTests
 {
     [Fact]
-    public void SourceFixturesPreserveDatePrecisionHistoryAndProvenanceAcrossReopen()
+    public async Task SourceFixturesPreserveDatePrecisionHistoryAndProvenanceAcrossReopen()
     {
         var entries = new[]
         {
@@ -54,17 +54,17 @@ public sealed class CatalogLoanIntegrationTests
 
             var service = LoansTestHost.OpenService(catalog);
             var mapper = new ImportedLoanMapper(service);
-            var warning = Assert.Single(mapper.Import(records));
+            var warning = Assert.Single(await mapper.ImportAsync(records));
             Assert.Contains("DueDate", warning);
             Assert.Contains("LoanUid", warning);
-            mapper.Import(records);
+            await mapper.ImportAsync(records);
             Assert.Equal(2, service.GetHistory("gcstar").Count);
             Assert.Single(service.GetHistory("tellico"));
 
             var editor = new LoanDialogViewModel(service, "tellico", () => { });
-            editor.MarkReturnedCommand.Execute(null);
+            await editor.MarkReturnedCommand.ExecuteAsync(null);
             Assert.Empty(editor.Error);
-            mapper.Import(records);
+            await mapper.ImportAsync(records);
         }
 
         using var reopened = OpenDatabase(workspace.Root);
@@ -84,7 +84,7 @@ public sealed class CatalogLoanIntegrationTests
     }
 
     [Fact]
-    public void ReturnCommandRequiresAnActiveLoanAndHistoryEmptinessIsExposed()
+    public async Task ReturnCommandRequiresAnActiveLoanAndHistoryEmptinessIsExposed()
     {
         using var workspace = new TestWorkspace();
         using var database = OpenDatabase(workspace.Root);
@@ -103,13 +103,13 @@ public sealed class CatalogLoanIntegrationTests
         Assert.False(editor.MarkReturnedCommand.CanExecute(null));
 
         editor.SelectedBorrower = Assert.Single(editor.Borrowers);
-        editor.MarkLentCommand.Execute(null);
+        await editor.MarkLentCommand.ExecuteAsync(null);
         Assert.Empty(editor.Error);
         Assert.False(editor.IsEmptyHistoryVisible);
         Assert.True(editor.HasHistory);
         Assert.True(editor.MarkReturnedCommand.CanExecute(null));
 
-        editor.MarkReturnedCommand.Execute(null);
+        await editor.MarkReturnedCommand.ExecuteAsync(null);
         Assert.Empty(editor.Error);
         Assert.False(editor.MarkReturnedCommand.CanExecute(null));
         Assert.True(editor.HasHistory);
@@ -144,14 +144,14 @@ public sealed class CatalogLoanIntegrationTests
         var borrower = Assert.Single(editor.Borrowers);
         Assert.Equal("Alice", borrower.Name);
         editor.SelectedBorrower = borrower;
-        editor.MarkLentCommand.Execute(null);
+        await editor.MarkLentCommand.ExecuteAsync(null);
         Assert.Empty(editor.Error);
         contacts.ContactName = "Alex";
         contacts.SaveContactCommand.Execute(null);
         Assert.Empty(contacts.Error);
 
         var scan = new CatalogDocument { Id = "scan", Name = original.Name, Size = 100 };
-        var merged = Assert.Single(new CatalogEntryMerger().Merge([scan], [original]));
+        var merged = Assert.Single(new CatalogEntryMerger().Merge([scan], [catalog.Get(original.Id)!]));
         catalog.Save(merged.Id, merged);
         var active = service.GetActiveLoans(new DateOnly(2024, 4, 3));
         Assert.Equal(("Alex", true), active[merged.Id]);
@@ -207,7 +207,7 @@ public sealed class CatalogLoanIntegrationTests
     }
 
     [Fact]
-    public void ContactsPersistLoanLinksAndVCardDetailsAcrossReopen()
+    public async Task ContactsPersistLoanLinksAndVCardDetailsAcrossReopen()
     {
         using var workspace = new TestWorkspace();
         string contactId;
@@ -225,7 +225,7 @@ public sealed class CatalogLoanIntegrationTests
             contact.Phone = "+1 555 0100";
             contact.Address = "1 Main St";
             service.SaveContact(contact);
-            service.Lend(itemId, contactId, new DateOnly(2024, 5, 1), new DateOnly(2024, 5, 10), "Box");
+            await service.LendAsync(itemId, contactId, new DateOnly(2024, 5, 1), new DateOnly(2024, 5, 10), "Box");
 
             var active = Assert.Single(service.GetActiveLoansForContact(contactId));
             Assert.Equal("Album", service.GetEntryName(active.EntryId));
@@ -307,7 +307,7 @@ public sealed class CatalogLoanIntegrationTests
     }
 
     [Fact]
-    public void VCardImportKeepsSameNameBorrowersWithDifferentEmailsSeparate()
+    public async Task VCardImportKeepsSameNameBorrowersWithDifferentEmailsSeparate()
     {
         using var workspace = new TestWorkspace();
         using var database = OpenDatabase(workspace.Root);
@@ -326,7 +326,7 @@ public sealed class CatalogLoanIntegrationTests
 
         Assert.Equal(new ContactImportResult(1, 0), service.ImportContacts(VCardCodec.Parse(Card("first@example.com"))));
         var first = Assert.Single(service.GetContacts());
-        service.Lend("album", first.Id, new DateOnly(2024, 5, 1), new DateOnly(2024, 5, 10), "");
+        await service.LendAsync("album", first.Id, new DateOnly(2024, 5, 1), new DateOnly(2024, 5, 10), "");
 
         Assert.Equal(new ContactImportResult(1, 0), service.ImportContacts(VCardCodec.Parse(Card("second@example.com"))));
 
@@ -335,6 +335,41 @@ public sealed class CatalogLoanIntegrationTests
         Assert.Equal("first@example.com", Assert.Single(contacts, contact => contact.Id == first.Id).Email);
         Assert.Contains(contacts, contact => contact.Id != first.Id && contact.Email == "second@example.com");
         Assert.Equal("album", Assert.Single(service.GetActiveLoansForContact(first.Id)).EntryId);
+    }
+
+    [Fact]
+    public async Task LegacyHistoryMovesToItsItemOnceAndFollowsTheItemAfterSaveAs()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = OpenDatabase(workspace.Root);
+        var catalog = OpenCatalog(database);
+        catalog.Save("album", Document("album", "Album"));
+        var service = LoansTestHost.OpenService(catalog, "original.skycd");
+        var borrower = service.CreateContact("Alice");
+        var legacy = LoansTestHost.CreateStorage(catalog).OpenCollection("loans");
+        legacy.Upsert("legacy-loan", new Dictionary<string, object?>
+        {
+            ["CatalogPath"] = "original.skycd",
+            ["EntryId"] = "album",
+            ["BorrowerId"] = borrower.Id,
+            ["LoanDate"] = "2024-05-01"
+        });
+        legacy.Upsert("another-catalog-loan", new Dictionary<string, object?>
+        {
+            ["CatalogPath"] = "different.skycd",
+            ["EntryId"] = "album",
+            ["BorrowerId"] = borrower.Id
+        });
+
+        CatalogRecord[] entries = [new("album", "Album", CatalogRecordKind.Media)];
+        await service.MigrateLegacyLoansAsync(entries, default);
+        await service.MigrateLegacyLoansAsync(entries, default);
+
+        var movedService = LoansTestHost.OpenService(catalog, "copy.skycd");
+        var loan = Assert.Single(movedService.GetHistory("album"));
+        Assert.Equal("legacy-loan", loan.Id);
+        Assert.Equal(borrower.Id, loan.BorrowerId);
+        Assert.NotNull(legacy.Get("legacy-loan"));
     }
 
     private static CatalogDocument Document(string id, string name, params (string Key, string Value)[] properties)

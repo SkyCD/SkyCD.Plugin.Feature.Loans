@@ -12,12 +12,11 @@ internal sealed class LoanRecordStore<T>(IPluginCollection collection) where T :
 
     internal T? Get(string id) => collection.Get(id) is { } record ? Read(record) : null;
 
-    internal IReadOnlyList<T> GetAll() => collection.GetAll().Select(Read).ToArray();
+    internal IReadOnlyList<T> GetAll(Func<PluginDocumentRecord, bool>? matches = null) =>
+        (matches is null ? collection.GetAll() : collection.GetAll().Where(matches)).Select(Read).ToArray();
 
     internal void Save(string id, T record) =>
         collection.Upsert(id, ReadFields(JsonSerializer.SerializeToElement(record, Options)));
-
-    internal void Delete(string id) => collection.Delete(id);
 
     private static T Read(PluginDocumentRecord record)
     {

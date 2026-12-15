@@ -40,7 +40,7 @@ public sealed class LoansPluginGatingTests
         using var database = OpenDatabase(workspace.Root);
         var repository = OpenCatalog(database);
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
-        var plugin = await LoansTestHost.ActivatePluginAsync(CreateProvider(repository));
+        var plugin = LoansTestHost.CreatePlugin(CreateProvider(repository));
 
         var entry = useJsonProperties
             ? Entry with
@@ -57,7 +57,6 @@ public sealed class LoansPluginGatingTests
         Assert.NotNull(outcome);
         Assert.Empty(outcome.Warnings);
         var service = LoansTestHost.OpenService(repository);
-        service.CatalogPath = "test-catalog";
         var loan = Assert.Single(service.GetHistory("book"));
         Assert.Equal("2024-03-01", loan.LoanDate);
         Assert.Equal(useJsonProperties ? "42" : null, loan.SourceId);
@@ -72,7 +71,6 @@ public sealed class LoansPluginGatingTests
     public async Task DisabledPluginLeavesImportedPropertiesPlainAndContributesNoSurfaces()
     {
         using var workspace = new TestWorkspace();
-        var catalogPath = Path.Combine(workspace.Root, "catalog");
         using (var database = OpenDatabase(workspace.Root))
         {
             var repository = OpenCatalog(database);
@@ -106,7 +104,6 @@ public sealed class LoansPluginGatingTests
 
         using var reopened = OpenDatabase(workspace.Root);
         var loans = LoansTestHost.OpenService(OpenCatalog(reopened));
-        loans.CatalogPath = catalogPath;
         Assert.Empty(loans.GetHistory("book"));
         Assert.Empty(loans.GetBorrowers());
     }
@@ -120,7 +117,7 @@ public sealed class LoansPluginGatingTests
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
         var provider = CreateProvider(repository);
 
-        var plugin = await LoansTestHost.ActivatePluginAsync(provider);
+        var plugin = LoansTestHost.CreatePlugin(provider);
         var features = new CatalogFeatureExtensionManager([plugin]);
         var toolbar = Assert.Single(features.GetToolbars());
         var commands = features.GetToolbarCommands(toolbar.Id);
@@ -143,32 +140,32 @@ public sealed class LoansPluginGatingTests
             Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [unloanedMedia]));
             Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media, unloanedMedia]));
         });
-        var decoration = Assert.Single(features.GetDecorations([Entry]));
+        var loanedEntry = Entry with { Properties = repository.Get(Entry.Id)!.Properties };
+        var decoration = Assert.Single(features.GetDecorations([loanedEntry]));
         Assert.Equal("book", decoration.EntryId);
         Assert.False(decoration.Attention);
         Assert.Equal("Alice", decoration.Tooltip);
 
         var column = Assert.Single(features.GetDetailsColumns());
-        Assert.Equal("Alice", column.SelectValue(Entry));
+        Assert.Equal("Alice", column.SelectValue(loanedEntry));
         Assert.Equal(4, features.GetEntryCommands().Count);
 
-        var loansTab = Assert.Single(features.GetEntryDetailsTabs(Entry));
+        var loansTab = Assert.Single(features.GetEntryDetailsTabs(loanedEntry));
         Assert.Equal("skycd.loans.details", loansTab.Key);
         Assert.EndsWith("Loans", loansTab.Title, StringComparison.Ordinal);
 
         var searchFields = features.GetAdvancedSearchFields();
         Assert.Equal(3, searchFields.Count);
         var activeField = Assert.Single(searchFields, field => field.Key == "skycd.loans.active");
-        Assert.True(activeField.Matches(Entry));
+        Assert.True(activeField.Matches(loanedEntry));
         var overdueField = Assert.Single(searchFields, field => field.Key == "skycd.loans.overdue");
-        Assert.False(overdueField.Matches(Entry));
+        Assert.False(overdueField.Matches(loanedEntry));
         var borrowerField = Assert.Single(searchFields, field => field.Key == "skycd.loans.borrower");
-        Assert.Equal("Alice", borrowerField.SelectValue?.Invoke(Entry));
+        Assert.Equal("Alice", borrowerField.SelectValue?.Invoke(loanedEntry));
 
-        await plugin.DeactivateAsync();
-        var reEnabled = await LoansTestHost.ActivatePluginAsync(provider);
+        var reEnabled = LoansTestHost.CreatePlugin(provider);
         var restored = new CatalogFeatureExtensionManager([reEnabled]);
-        Assert.Single(restored.GetDecorations([Entry]));
+        Assert.Single(restored.GetDecorations([loanedEntry]));
         Assert.Single(restored.GetDetailsColumns());
 
         EntryDetailsTabRequestEventArgs? tabRequest = null;
@@ -182,7 +179,6 @@ public sealed class LoansPluginGatingTests
         Assert.Equal("skycd.loans.details", tabRequest.TabKey);
 
         var service = LoansTestHost.OpenService(repository);
-        service.CatalogPath = provider.Path!;
         var active = Assert.Single(service.GetHistory("book"));
         var noActiveLoansShown = 0;
         Task ShowNoActiveLoans()
@@ -195,7 +191,7 @@ public sealed class LoansPluginGatingTests
             ShowNoActiveLoans));
         Assert.True(Assert.Single(service.GetHistory("book")).IsActive);
 
-        service.Edit("book", active.Id, active.BorrowerId, new DateOnly(2024, 3, 2), null, "Updated");
+        await service.EditAsync("book", active.Id, active.BorrowerId, new DateOnly(2024, 3, 2), null, "Updated");
         var updated = Assert.Single(service.GetHistory("book"));
         Assert.Equal(active.Id, updated.Id);
         Assert.Equal("2024-03-02", updated.LoanDate);
@@ -204,8 +200,9 @@ public sealed class LoansPluginGatingTests
             ShowNoActiveLoans));
         Assert.Equal(0, noActiveLoansShown);
         Assert.All(loanActions, binding => Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media])));
-        Assert.Empty(features.GetDecorations([Entry]));
-        Assert.Null(column.SelectValue(Entry));
+        var returnedEntry = Entry with { Properties = repository.Get(Entry.Id)!.Properties };
+        Assert.Empty(features.GetDecorations([returnedEntry]));
+        Assert.Null(column.SelectValue(returnedEntry));
 
         var history = Assert.Single(service.GetHistory("book"));
         Assert.False(history.IsActive);

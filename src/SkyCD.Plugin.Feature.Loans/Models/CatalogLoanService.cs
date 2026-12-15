@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Services;
 using SkyCD.Plugin.Feature.Loans.Exceptions;
 using SkyCD.Plugin.Feature.Loans.Import;
@@ -11,85 +15,64 @@ namespace SkyCD.Plugin.Feature.Loans.Models;
 
 public sealed class CatalogLoanService
 {
+    internal const string HistoryProperty = "loan_history";
+    private static readonly string HistoryKey = CatalogItemPropertyKey.ForPlugin(LoansPlugin.PluginId, HistoryProperty);
     private readonly ICatalogService catalog;
-    private readonly IPluginDatabaseService storage;
     private readonly LoanRecordStore<BorrowerDocument> borrowers;
-    private readonly LoanRecordStore<LoanDocument> loans;
+    private readonly IPluginDatabaseService storage;
+    private readonly object contactsGate = new();
 
     public CatalogLoanService(ICatalogService catalog, IPluginDatabaseService storage)
     {
         this.catalog = catalog;
         this.storage = storage;
         borrowers = new(storage.OpenCollection("borrowers"));
-        loans = new(storage.OpenCollection("loans"));
     }
 
-    public string CatalogPath { get; set; } = string.Empty;
+    private IEnumerable<LoanDocument> ReadAllLoans() =>
+        catalog.QueryDocuments().AsEnumerable().SelectMany(ReadHistory);
 
-    private static StringComparison CatalogPathComparison =>
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    internal static IReadOnlyList<LoanDocument> ReadHistory(CatalogRecord entry) =>
+        ReadHistory(entry.Properties.GetValueOrDefault(HistoryKey) as string);
 
-    private bool IsInCatalog(LoanDocument loan) =>
-        string.Equals(loan.CatalogPath, CatalogPath, CatalogPathComparison);
+    private static List<LoanDocument> ReadHistory(string? value) =>
+        value is null ? [] : JsonSerializer.Deserialize<List<LoanDocument>>(value) ?? [];
 
-    internal void SaveUnderPath(string destination)
+    private async Task<(ICatalogItemProperty Property, List<LoanDocument> History)> OpenHistoryAsync(string entryId,
+        CancellationToken cancellationToken = default)
     {
-        if (string.Equals(CatalogPath, destination, CatalogPathComparison))
-        {
-            return;
-        }
-
-        storage.RunInBatch(() =>
-        {
-            var records = loans.GetAll();
-            var firstSave = string.IsNullOrEmpty(CatalogPath);
-            foreach (var loan in records.Where(IsInCatalog))
-            {
-                if (firstSave)
-                {
-                    loan.CatalogPath = destination;
-                    Save(loan);
-                    continue;
-                }
-
-                var targetKey = System.Text.Json.JsonSerializer.Serialize(new[]
-                {
-                    loan.Id, OperatingSystem.IsWindows() ? destination.ToUpperInvariant() : destination
-                });
-                var id = "copy-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                    System.Text.Encoding.UTF8.GetBytes(targetKey)));
-                Save(new LoanDocument
-                {
-                    Id = id,
-                    CatalogPath = destination,
-                    EntryId = loan.EntryId,
-                    BorrowerId = loan.BorrowerId,
-                    LoanDate = loan.LoanDate,
-                    DueDate = loan.DueDate,
-                    ReturnDate = loan.ReturnDate,
-                    Note = loan.Note,
-                    SourceId = loan.SourceId
-                });
-            }
-        });
+        var property = await catalog.OpenItemPropertyAsync(entryId, HistoryProperty, cancellationToken) ?? throw new LoanEditException();
+        return (property, ReadHistory(property.Value));
     }
+
+    private static async Task SaveHistoryAsync(ICatalogItemProperty property, List<LoanDocument> history)
+    {
+        if (!await property.TrySetAsync(JsonSerializer.Serialize(history)))
+        {
+            throw new LoanEditException();
+        }
+    }
+
+    internal string? OpenedCatalogPath => catalog.OpenedCatalogPath;
 
     public IReadOnlyList<BorrowerDocument> GetBorrowers() => borrowers.GetAll()
+        .Where(contact => !contact.IsArchived)
         .OrderBy(contact => contact.Name, StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
     public IReadOnlyList<BorrowerDocument> GetContacts() => GetBorrowers();
 
-    public BorrowerDocument? GetContact(string id) => borrowers.Get(id);
+    public BorrowerDocument? GetContact(string id) => borrowers.Get(id) is { IsArchived: false } contact ? contact : null;
 
-    public bool IsContactInUse(string contactId) => loans.GetAll()
+    internal string GetBorrowerName(string id) => borrowers.Get(id)?.Name ?? string.Empty;
+
+    public bool IsContactInUse(string contactId) => ReadAllLoans()
         .Any(loan => string.Equals(loan.BorrowerId, contactId, StringComparison.Ordinal));
 
     public string GetEntryName(string entryId) => catalog.QueryDocuments().Where(entry => entry.Id == entryId).Take(1).Select(entry => entry.Name).AsEnumerable().FirstOrDefault() ?? entryId;
 
-    public IReadOnlyList<LoanDocument> GetActiveLoansForContact(string contactId) => loans.GetAll()
-        .Where(loan => loan.IsActive && string.Equals(loan.BorrowerId, contactId, StringComparison.Ordinal) &&
-            IsInCatalog(loan))
+    public IReadOnlyList<LoanDocument> GetActiveLoansForContact(string contactId) => ReadAllLoans()
+        .Where(loan => loan.IsActive && string.Equals(loan.BorrowerId, contactId, StringComparison.Ordinal))
         .OrderBy(loan => loan.DueDate ?? "9999-99-99", StringComparer.Ordinal)
         .ThenBy(loan => loan.Id, StringComparer.Ordinal)
         .ToArray();
@@ -103,7 +86,7 @@ public sealed class CatalogLoanService
 
     internal void CreateContact(BorrowerDocument contact)
     {
-        storage.RunInBatch(() =>
+        lock (contactsGate)
         {
             var name = contact.Name.Trim();
             if (string.IsNullOrWhiteSpace(contact.Id) || name.Length == 0 || borrowers.Get(contact.Id) is not null ||
@@ -115,12 +98,12 @@ public sealed class CatalogLoanService
             contact.Name = name;
             TrimFields(contact);
             borrowers.Save(contact.Id, contact);
-        });
+        }
     }
 
     internal void SaveContact(BorrowerDocument contact)
     {
-        storage.RunInBatch(() =>
+        lock (contactsGate)
         {
             var name = contact.Name.Trim();
             if (string.IsNullOrWhiteSpace(contact.Id) || name.Length == 0 || borrowers.Get(contact.Id) is null ||
@@ -133,29 +116,30 @@ public sealed class CatalogLoanService
             contact.Name = name;
             TrimFields(contact);
             borrowers.Save(contact.Id, contact);
-        });
+        }
     }
 
     internal void DeleteContact(string id)
     {
-        storage.RunInBatch(() =>
+        lock (contactsGate)
         {
-            if (string.IsNullOrWhiteSpace(id) || borrowers.Get(id) is null || IsContactInUse(id))
+            if (string.IsNullOrWhiteSpace(id) || GetContact(id) is not { } contact || IsContactInUse(id))
             {
                 throw new ContactEditException();
             }
 
-            borrowers.Delete(id);
-        });
+            // Catalogs on disk may still contain this ID. Keep the name so old history remains readable.
+            borrowers.Save(id, new BorrowerDocument { Id = id, Name = contact.Name, IsArchived = true });
+        }
     }
 
     internal ContactImportResult ImportContacts(IReadOnlyList<BorrowerDocument> contacted)
     {
         var added = 0;
         var updated = 0;
-        var existing = GetBorrowers().ToList();
-        storage.RunInBatch(() =>
+        lock (contactsGate)
         {
+            var existing = GetBorrowers().ToList();
             foreach (var contact in contacted)
             {
                 var name = contact.Name.Trim();
@@ -179,14 +163,15 @@ public sealed class CatalogLoanService
                 borrowers.Save(match.Id, match);
                 updated++;
             }
-        });
+        }
         return new ContactImportResult(added, updated);
     }
 
     internal string ExportContacts() => VCardCodec.Write(GetBorrowers());
 
-    public IReadOnlyList<LoanDocument> GetHistory(string entryId) => loans.GetAll()
-        .Where(loan => loan.EntryId == entryId && IsInCatalog(loan))
+    public IReadOnlyList<LoanDocument> GetHistory(string entryId) => catalog.QueryDocuments()
+        .Where(entry => entry.Id == entryId).Take(1).AsEnumerable()
+        .SelectMany(ReadHistory)
         .OrderByDescending(loan => loan.IsActive)
         .ThenByDescending(loan => loan.LoanDate, StringComparer.Ordinal)
         .ThenBy(loan => loan.Id, StringComparer.Ordinal)
@@ -194,8 +179,8 @@ public sealed class CatalogLoanService
 
     public IReadOnlyDictionary<string, (string Borrower, bool Overdue)> GetActiveLoans(DateOnly today)
     {
-        var names = GetBorrowers().ToDictionary(contact => contact.Id, contact => contact.Name, StringComparer.Ordinal);
-        return loans.GetAll().Where(loan => loan.IsActive && IsInCatalog(loan))
+        var names = borrowers.GetAll().ToDictionary(contact => contact.Id, contact => contact.Name, StringComparer.Ordinal);
+        return ReadAllLoans().Where(loan => loan.IsActive)
             .GroupBy(loan => loan.EntryId, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group =>
             {
@@ -205,83 +190,100 @@ public sealed class CatalogLoanService
             }, StringComparer.Ordinal);
     }
 
-    internal void Lend(string entryId, string borrowerId, DateOnly date, DateOnly? due, string? note)
+    internal async Task LendAsync(string entryId, string borrowerId, DateOnly date, DateOnly? due, string? note)
     {
-        storage.RunInBatch(() =>
+        var (property, history) = await OpenHistoryAsync(entryId);
+        if (GetContact(borrowerId) is null || due < date || history.Any(loan => loan.IsActive))
         {
-            if (!catalog.QueryDocuments().Any(entry => entry.Id == entryId) || borrowers.Get(borrowerId) is null ||
-                due < date || GetHistory(entryId).Any(loan => loan.IsActive))
-            {
-                throw new LoanEditException();
-            }
+            throw new LoanEditException();
+        }
 
-            Save(new LoanDocument
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                CatalogPath = CatalogPath,
-                EntryId = entryId,
-                BorrowerId = borrowerId,
-                LoanDate = FormatDate(date),
-                DueDate = due is { } dueDate ? FormatDate(dueDate) : null,
-                Note = note?.Trim()
-            });
+        history.Add(new LoanDocument
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            EntryId = entryId,
+            BorrowerId = borrowerId,
+            LoanDate = FormatDate(date),
+            DueDate = due is { } dueDate ? FormatDate(dueDate) : null,
+            Note = note?.Trim()
         });
+        await SaveHistoryAsync(property, history);
     }
 
-    internal void Edit(string entryId, string loanId, string borrowerId, DateOnly date, DateOnly? due, string? note)
+    internal async Task EditAsync(string entryId, string loanId, string borrowerId, DateOnly date, DateOnly? due, string? note)
     {
-        storage.RunInBatch(() =>
+        var (property, history) = await OpenHistoryAsync(entryId);
+        var loan = FindActiveLoan(history, loanId);
+        if (GetContact(borrowerId) is null || due < date)
         {
-            var loan = GetEditableLoan(entryId, loanId);
-            if (borrowers.Get(borrowerId) is null || due < date)
-            {
-                throw new LoanEditException();
-            }
+            throw new LoanEditException();
+        }
 
-            Save(new LoanDocument
-            {
-                Id = loan.Id,
-                CatalogPath = loan.CatalogPath,
-                EntryId = loan.EntryId,
-                BorrowerId = borrowerId,
-                LoanDate = FormatDate(date),
-                DueDate = due is { } dueDate ? FormatDate(dueDate) : null,
-                Note = note?.Trim(),
-                SourceId = loan.SourceId
-            });
-        });
+        history[history.IndexOf(loan)] = new LoanDocument
+        {
+            Id = loan.Id,
+            EntryId = entryId,
+            BorrowerId = borrowerId,
+            LoanDate = FormatDate(date),
+            DueDate = due is { } dueDate ? FormatDate(dueDate) : null,
+            Note = note?.Trim(),
+            SourceId = loan.SourceId
+        };
+        await SaveHistoryAsync(property, history);
     }
 
-    internal void Return(string entryId, string loanId, DateOnly date) =>
-        Return([(entryId, loanId)], date);
-
-    internal void Return(IReadOnlyList<LoanDocument> selection, DateOnly date) =>
-        Return(selection.Select(loan => (loan.EntryId, loan.Id)).ToArray(), date);
-
-    private void Return(IReadOnlyList<(string EntryId, string LoanId)> selection, DateOnly date)
+    internal async Task ReturnAsync(string entryId, string loanId, DateOnly date)
     {
-        storage.RunInBatch(() =>
+        var (property, history) = await OpenHistoryAsync(entryId);
+        var loan = FindActiveLoan(history, loanId);
+        if (LoanDocument.TryReadDate(loan.LoanDate, out var lent) && date < lent)
         {
-            var active = selection.Select(loan => GetEditableLoan(loan.EntryId, loan.LoanId)).ToArray();
-            if (active.Any(loan => LoanDocument.TryReadDate(loan.LoanDate, out var lent) && date < lent))
-            {
-                throw new LoanEditException();
-            }
+            throw new LoanEditException();
+        }
 
-            foreach (var loan in active)
-            {
-                loan.ReturnDate = FormatDate(date);
-                Save(loan);
-            }
-        });
+        loan.ReturnDate = FormatDate(date);
+        await SaveHistoryAsync(property, history);
     }
 
-    private LoanDocument GetEditableLoan(string entryId, string loanId) =>
-        loans.Get(loanId) is { IsActive: true } loan && loan.EntryId == entryId && IsInCatalog(loan)
-            ? loan
-            : throw new LoanEditException();
+    private static LoanDocument FindActiveLoan(IEnumerable<LoanDocument> history, string loanId) =>
+        history.FirstOrDefault(loan => loan.Id == loanId && loan.IsActive) ?? throw new LoanEditException();
 
-    internal void Save(LoanDocument loan) => loans.Save(loan.Id, loan);
+    internal async Task AddImportedLoanAsync(LoanDocument loan)
+    {
+        var (property, history) = await OpenHistoryAsync(loan.EntryId);
+        if (!history.Any(existing => existing.Id == loan.Id))
+        {
+            history.Add(loan);
+            await SaveHistoryAsync(property, history);
+        }
+    }
+
+    internal async Task MigrateLegacyLoansAsync(IReadOnlyList<CatalogRecord> entries, CancellationToken cancellationToken)
+    {
+        if (catalog.OpenedCatalogPath is not { } path)
+        {
+            return;
+        }
+
+        var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var entryIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        var legacy = new LoanRecordStore<LoanDocument>(storage.OpenCollection("loans"));
+        var loans = legacy.GetAll(record =>
+            string.Equals(record.Fields.GetValueOrDefault("CatalogPath") as string, path, pathComparison) &&
+            record.Fields.GetValueOrDefault("EntryId") is string entryId && entryIds.Contains(entryId));
+
+        foreach (var group in loans.GroupBy(loan => loan.EntryId, StringComparer.Ordinal))
+        {
+            var (property, history) = await OpenHistoryAsync(group.Key, cancellationToken);
+            var ids = history.Select(loan => loan.Id).ToHashSet(StringComparer.Ordinal);
+            var migrated = group.Where(loan => ids.Add(loan.Id)).ToArray();
+            if (migrated.Length > 0)
+            {
+                history.AddRange(migrated);
+                await SaveHistoryAsync(property, history);
+            }
+        }
+    }
 
     internal BorrowerDocument FindOrCreateBorrower(string name)
     {
@@ -291,16 +293,19 @@ public sealed class CatalogLoanService
             throw new LoanEditException();
         }
 
-        var existing = GetBorrowers().FirstOrDefault(contact =>
-            string.Equals(contact.Name, trimmed, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null)
+        lock (contactsGate)
         {
-            return existing;
-        }
+            var existing = GetBorrowers().FirstOrDefault(contact =>
+                string.Equals(contact.Name, trimmed, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+            {
+                return existing;
+            }
 
-        var contact = new BorrowerDocument { Id = Guid.NewGuid().ToString("N"), Name = trimmed };
-        borrowers.Save(contact.Id, contact);
-        return contact;
+            var contact = new BorrowerDocument { Id = Guid.NewGuid().ToString("N"), Name = trimmed };
+            borrowers.Save(contact.Id, contact);
+            return contact;
+        }
     }
 
     private static string FormatDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
