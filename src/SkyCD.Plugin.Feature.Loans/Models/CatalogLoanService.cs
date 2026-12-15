@@ -16,7 +16,7 @@ namespace SkyCD.Plugin.Feature.Loans.Models;
 public sealed class CatalogLoanService
 {
     internal const string HistoryProperty = "loan_history";
-    private static readonly string HistoryKey = CatalogItemPropertyKey.ForPlugin(LoansPlugin.PluginId, HistoryProperty);
+    private static readonly string HistoryKey = CatalogItemPropertyKey.ForName(HistoryProperty);
     private readonly ICatalogService catalog;
     private readonly LoanRecordStore<BorrowerDocument> borrowers;
     private readonly IPluginDatabaseService storage;

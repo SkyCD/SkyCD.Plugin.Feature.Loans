@@ -42,7 +42,7 @@ internal static class LoansTestHost
         public Task<ICatalogItemProperty?> OpenItemPropertyAsync(string entryId, string name,
             CancellationToken cancellationToken = default)
         {
-            var key = CatalogItemPropertyKey.ForPlugin(LoansPlugin.PluginId, name);
+            var key = CatalogItemPropertyKey.ForName(name);
             return Task.FromResult<ICatalogItemProperty?>(state.Repository?.Get(entryId) is { } entry
                 ? new ItemProperty(state.Repository, entryId, key, entry.Properties.GetValueOrDefault(key) as string)
                 : null);
