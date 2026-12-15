@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
+        xmlns:loans="clr-namespace:SkyCD.Plugin.Feature.Loans.Models"
+        xmlns:local="clr-namespace:SkyCD.Plugin.Feature.Loans.Views"
+        x:Class="SkyCD.Plugin.Feature.Loans.Views.LoansWindow"
+        Width="411" Height="460"
+        CanResize="False" CanMinimize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Icon="/Assets/icon.ico"
+        Title="{i18n:Translate {x:Static loans:LoansKeys.Loans}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+    <DockPanel>
+        <Button DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="{DynamicResource SkyInsetSm}"
+                Content="{i18n:Translate {x:Static componentText:UiKeys.Close}}" IsCancel="True" Click="CloseClicked" />
+        <local:LoanEditor />
+    </DockPanel>
+</Window>

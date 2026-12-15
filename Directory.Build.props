@@ -1,0 +1,24 @@
+<Project>
+    <PropertyGroup>
+        <!-- Keep the assembly file name identical to the project name so it can never silently diverge. -->
+        <AssemblyName>$(MSBuildProjectName)</AssemblyName>
+        <SkyCdSdkVersion>3.0.0-alpha.81</SkyCdSdkVersion>
+        <SkyCdUiComponentsVersion>0.1.0-alpha.15</SkyCdUiComponentsVersion>
+        <SkyCDHostRoot Condition="'$(SkyCDHostRoot)' == ''">$(MSBuildThisFileDirectory).host/SkyCD</SkyCDHostRoot>
+        <!-- Emit packages.lock.json for every project so the Trivy license scan can read resolved dependencies. -->
+        <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+        <!--
+          An alternate intermediate root (e.g. obj-verify from an isolated build) is not part of the
+          default bin/obj excludes, so its generated AssemblyInfo/AssemblyAttributes files were
+          compiled as source and broke the build with CS0579 (#1317). Keep every obj-* root out of
+          the default item globs, whatever build layout created it.
+        -->
+        <DefaultItemExcludes>$(DefaultItemExcludes);obj-*/**</DefaultItemExcludes>
+        <!-- Tests run in an English build, so localized package resources are pure output bulk (#1319). -->
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    </PropertyGroup>
+    <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) or '$(MSBuildProjectName)' == 'SkyCD.TestSupport'">
+        <!-- Test fixtures still pin SDK alpha.2. The additive alpha.3 API runs those binaries against the host SDK. -->
+        <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1608</MSBuildWarningsNotAsErrors>
+    </PropertyGroup>
+</Project>

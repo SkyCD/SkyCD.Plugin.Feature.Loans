@@ -1,0 +1,83 @@
+window:
+  loans:
+    label: "Skolinimas"
+  general:
+    edit_lending: "Redaguoti skolinimo informaciją"
+    confirm_return: "Pažymėti pasirinktas paskolas kaip grąžintas?"
+    no_active_loans_to_return: "Pasirinkti elementai neturi aktyvių paskolų, kurias būtų galima grąžinti."
+    manage_borrowers: "Tvarkyti skolininkus…"
+    date_format_hint: "Datos formatas: YYYY-MM-DD"
+    mark_lent: "Pažymėti kaip paskolintą"
+    mark_returned: "Pažymėti kaip grąžintą"
+    no_loan_history: "Šis elementas dar neturi paskolų istorijos."
+    active_loans: "Aktyvios paskolos"
+    overdue_loans: "Vėluojančios paskolos"
+    lent_to: "Paskolinta"
+    no_lent_items: "Šiam kontaktui šiuo metu nieko nėra paskolinta."
+    manage_contacts: "Tvarkyti kontaktus"
+    new_contact: "Naujas kontaktas"
+    delete_contact: "Ištrinti kontaktą"
+    delete_contact_title: "Ištrinti kontaktą"
+    delete_contact_confirm: "Ištrinti kontaktą „{0}“?"
+    save_contact: "Išsaugoti kontaktą"
+    import_contacts: "Importuoti vCard…"
+    export_contacts: "Eksportuoti vCard…"
+    v_card_files: "vCard failai"
+  contacts:
+    require_catalog: "Atidarykite katalogą, kad galėtumėte tvarkyti jo kontaktus."
+    label: "Kontaktai"
+    imported: "Importuota kontaktų: {0} (atnaujinta: {1})."
+    import_empty: "Pasirinktame vCard faile nebuvo kontaktų."
+    exported: "Eksportuota kontaktų: {0}."
+toolbar:
+  main:
+    lend: "Paskolinti"
+    return: "Grąžinti"
+    edit: "Redaguoti paskolą"
+dialog:
+  loan:
+    title: "Paskolos"
+    label: "Skolininkas"
+    date_label: "Paskolinimo data"
+    due_label: "Grąžinimo data (neprivaloma)"
+    note: "Paskolos pastaba (neprivaloma)"
+    history: "Paskolų istorija"
+    changes_save: "Paskolų ir skolininkų veiksmai išsaugomi iš karto."
+    invalid_edit: "Prieš išsaugant patikrinkite skolininką, paskolos būseną ir datas."
+    returned_on: "Grąžinta {0}"
+    date_value: "Paskolinta {0}"
+    due_value: "Grąžinti iki {0}"
+    badge: "Paskolinta"
+    overdue_badge: "Vėluoja"
+  contact:
+    name: "Pavadinimas:"
+    comments: "Komentarai:"
+    lent_items: "Paskolinti elementai"
+    details: "Informacija"
+    display_name: "Rodomas vardas"
+    phone: "Telefonas"
+    fax: "Faksas"
+    email: "El. paštas"
+    web_page: "Tinklalapis"
+    messenger: "Pranešimų programa"
+    address: "Adresas"
+    company: "Įmonė"
+    position: "Pareigos"
+    in_use: "Šis kontaktas turi istoriją, todėl jo ištrinti negalima."
+    saved: "Kontaktas išsaugotas."
+    deleted: "Kontaktas ištrintas."
+message:
+  general:
+    contact_name_required: "Būtinas kontakto vardas."
+    contact_name_duplicate: "Kitas kontaktas jau naudoja šį vardą."
+    contacts_import_failed: "Nepavyko perskaityti vCard failo: {0}"
+    contacts_export_failed: "Nepavyko įrašyti vCard failo: {0}"
+
+exceptions:
+  sky_cd:
+    plugin:
+      feature:
+        loans:
+          exceptions:
+            contact_edit_exception: "Nepavyko atnaujinti kontakto naudojant pateiktus duomenis."
+            loan_edit_exception: "Nepavyko atnaujinti skolinimo arba skolininko naudojant pateiktus duomenis."

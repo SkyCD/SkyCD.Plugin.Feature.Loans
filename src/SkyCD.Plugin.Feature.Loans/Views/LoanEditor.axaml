@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:input="using:SkyCD.UI.Controls.Inputs"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
+             xmlns:loans="clr-namespace:SkyCD.Plugin.Feature.Loans.Models"
+             xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.Loans.Views"
+             x:Class="SkyCD.Plugin.Feature.Loans.Views.LoanEditor"
+             x:DataType="vm:LoanDialogViewModel">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceXs}" Margin="{DynamicResource SkyInsetSm}">
+        <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.Borrower}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+            <input:LabeledSelect HorizontalAlignment="Stretch"
+                                 UseInput="True" ItemsSource="{Binding Borrowers}" SelectedValue="{Binding SelectedBorrower}"
+                                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.Borrower}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                 DisplayMemberBinding="{ReflectionBinding Name}" />
+            <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static loans:LoansKeys.ManageBorrowers}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                    Command="{Binding ManageBorrowersCommand}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.LoanDateLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                      Text="{Binding LoanDate}"
+                                      AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                      Text="{Binding DueDate}"
+                                      AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+            </Grid>
+            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" TextWrapping="Wrap" />
+            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                  Text="{Binding Note}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceXs}">
+                <Button Classes="text-action" Content="{Binding SaveLabel}" Command="{Binding MarkLentCommand}" />
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static loans:LoansKeys.MarkReturned}, Namespace={x:Static loans:LoansKeys.Namespace}}" Command="{Binding MarkReturnedCommand}" IsVisible="{Binding !IsPopup}" />
+            </StackPanel>
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource SkyErrorForeground}" TextWrapping="Wrap" />
+            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.LoanHistory}, Namespace={x:Static loans:LoansKeys.Namespace}}" IsVisible="{Binding !IsPopup}" />
+        </StackPanel>
+        <TextBlock x:Name="EmptyLoanHistoryText"
+                   Grid.Row="1"
+                   Classes="caption"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   TextWrapping="Wrap"
+                   Text="{i18n:Translate {x:Static loans:LoansKeys.NoLoanHistory}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                   IsVisible="{Binding IsEmptyHistoryVisible}" />
+        <ListBox x:Name="LoanHistoryList" Grid.Row="1" IsVisible="{Binding HasHistory}" ItemsSource="{Binding History}" SelectedItem="{Binding SelectedLoan}" MinHeight="160"
+                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanHistory}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="AutomationProperties.Name"
+                            Value="{ReflectionBinding Content.Summary, RelativeSource={RelativeSource Self}}" />
+                </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="loans:LoanHistoryRow">
+                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Grid.Row="2" IsVisible="{Binding !IsPopup}" Text="{i18n:Translate {x:Static loans:LoansKeys.LoanChangesSave}, Namespace={x:Static loans:LoansKeys.Namespace}}" TextWrapping="Wrap" />
+    </Grid>
+</UserControl>

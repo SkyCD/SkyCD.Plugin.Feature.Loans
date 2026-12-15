@@ -1,0 +1,83 @@
+window:
+  loans:
+    label: "Lending"
+  general:
+    edit_lending: "Edit lending info"
+    confirm_return: "Mark the selected loans as returned?"
+    no_active_loans_to_return: "The selected items have no active loans to return."
+    manage_borrowers: "Manage borrowers…"
+    date_format_hint: "Date format: YYYY-MM-DD"
+    mark_lent: "Mark as lent"
+    mark_returned: "Mark as returned"
+    no_loan_history: "No loan history for this item."
+    active_loans: "Active loans"
+    overdue_loans: "Overdue loans"
+    lent_to: "Lent to"
+    no_lent_items: "No items are currently lent to this contact."
+    manage_contacts: "Manage contacts"
+    new_contact: "New contact"
+    delete_contact: "Delete contact"
+    delete_contact_title: "Delete contact"
+    delete_contact_confirm: "Delete contact “{0}”?"
+    save_contact: "Save contact"
+    import_contacts: "Import vCard…"
+    export_contacts: "Export vCard…"
+    v_card_files: "vCard files"
+  contacts:
+    require_catalog: "Open a catalog to manage its contacts."
+    label: "Contacts"
+    imported: "Imported {0} contacts ({1} updated)."
+    import_empty: "The selected vCard file did not contain any contacts."
+    exported: "Exported {0} contacts."
+toolbar:
+  main:
+    lend: "Lend"
+    return: "Return"
+    edit: "Edit loan"
+dialog:
+  loan:
+    title: "Loans"
+    label: "Borrower"
+    date_label: "Loan date"
+    due_label: "Due date (optional)"
+    note: "Loan note (optional)"
+    history: "Loan history"
+    changes_save: "Loan and borrower actions save immediately."
+    invalid_edit: "Check the borrower, loan status, and dates before saving."
+    returned_on: "Returned {0}"
+    date_value: "Lent {0}"
+    due_value: "Due {0}"
+    badge: "Lent"
+    overdue_badge: "Overdue"
+  contact:
+    name: "Name:"
+    comments: "Comments:"
+    lent_items: "Lent items"
+    details: "Details"
+    display_name: "Display name"
+    phone: "Phone"
+    fax: "Fax"
+    email: "E-mail"
+    web_page: "Web page"
+    messenger: "Messenger"
+    address: "Address"
+    company: "Company"
+    position: "Position"
+    in_use: "This contact has history and cannot be deleted."
+    saved: "Contact saved."
+    deleted: "Contact deleted."
+message:
+  general:
+    contact_name_required: "Contact name is required."
+    contact_name_duplicate: "Another contact already uses this name."
+    contacts_import_failed: "Could not read the vCard file: {0}"
+    contacts_export_failed: "Could not write the vCard file: {0}"
+
+exceptions:
+  sky_cd:
+    plugin:
+      feature:
+        loans:
+          exceptions:
+            contact_edit_exception: "The contact could not be updated with the provided values."
+            loan_edit_exception: "The loan or borrower could not be updated with the provided values."

@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackPluginRuntimeFiles</TargetsForTfmSpecificContentInPackage>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <Version>0.1.0</Version>
+        <RepositoryUrl>https://github.com/SkyCD/SkyCD.Plugin.Feature.Loans</RepositoryUrl>
+        <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+        <PackageLicenseFile>LICENSE</PackageLicenseFile>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <Company>SkyCD</Company>
+        <Authors>SkyCD</Authors>
+        <AssemblyTitle>Loans</AssemblyTitle>
+        <Description>Tracks item loans and borrowers and contributes loan badges, columns, search fields and dialog windows to the catalog.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.UI/SkyCD.UI.csproj" />
+        <PackageReference Include="SkyCD.Text.Encodings" Version="1.0.0" />
+        <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
+        <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="12.1.6"/>
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2"/>
+        <PackageReference Include="vCardLib.dll" Version="6.3.2"/>
+    </ItemGroup>
+    <ItemGroup>
+        <AvaloniaResource Include="Assets/icon.ico" />
+        <EmbeddedResource Include="Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico" />
+        <EmbeddedResource Include="Translations/*.yaml" />
+        <InternalsVisibleTo Include="SkyCD.Plugin.Feature.Loans.Tests" />
+        <None Include="../../README.md;../../LICENSE;../../NOTICE" Pack="true" PackagePath="" />
+    </ItemGroup>
+    <Target Name="PackPluginRuntimeFiles">
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="$(TargetDir)$(AssemblyName).deps.json;$(TargetDir)CommunityToolkit.Mvvm.dll;$(TargetDir)SkyCD.Text.Encodings.dll;$(TargetDir)UtfUnknown.dll;$(TargetDir)vCardLib.dll"
+                                    PackagePath="lib/$(TargetFramework)/" />
+        </ItemGroup>
+    </Target>
+</Project>
