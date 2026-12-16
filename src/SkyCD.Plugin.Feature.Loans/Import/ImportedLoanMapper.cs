@@ -73,14 +73,7 @@ public sealed class ImportedLoanMapper(CatalogLoanService service)
             {
                 var key = JsonSerializer.Serialize(new[] { entry.Id, uid, rawHistoryId, name, loaned, due, returned });
                 var id = "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
-                var path = service.OpenedCatalogPath ?? string.Empty;
-                var legacyKey = JsonSerializer.Serialize(new[]
-                {
-                    OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path,
-                    entry.Id, uid, rawHistoryId, name, loaned, due, returned
-                });
-                var legacyId = "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(legacyKey)));
-                if (existing.ContainsKey(id) || existing.ContainsKey(legacyId))
+                if (existing.ContainsKey(id))
                 {
                     return;
                 }

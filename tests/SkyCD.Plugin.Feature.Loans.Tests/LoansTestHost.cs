@@ -16,9 +16,9 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 internal static class LoansTestHost
 {
-    internal static CatalogLoanService OpenService(CatalogDocumentRepository repository, string? path = null)
+    internal static CatalogLoanService OpenService(CatalogDocumentRepository repository)
     {
-        var state = new OpenCatalogState { Path = path };
+        var state = new OpenCatalogState();
         state.Attach(repository);
         return new CatalogLoanService(new TestCatalog(state), CreateStorage(repository));
     }
@@ -27,7 +27,7 @@ internal static class LoansTestHost
         new(TestUserConfigurationService.Instance, catalog: new TestCatalog(state),
             storage: CreateStorage(state.Repository!));
 
-    internal static IPluginDatabaseService CreateStorage(CatalogDocumentRepository repository) =>
+    private static IPluginDatabaseService CreateStorage(CatalogDocumentRepository repository) =>
         new AppPluginStorageApi(repository.Collection.Database, LoansPlugin.PluginId);
 
     private sealed class TestCatalog(OpenCatalogState state) : ICatalogService

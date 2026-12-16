@@ -18,13 +18,11 @@ public sealed class CatalogLoanService
     internal const string HistoryProperty = "loan_history";
     private readonly ICatalogService catalog;
     private readonly LoanRecordStore<BorrowerDocument> borrowers;
-    private readonly IPluginDatabaseService storage;
     private readonly object contactsGate = new();
 
     public CatalogLoanService(ICatalogService catalog, IPluginDatabaseService storage)
     {
         this.catalog = catalog;
-        this.storage = storage;
         borrowers = new(storage.OpenCollection("borrowers"));
     }
 
@@ -51,8 +49,6 @@ public sealed class CatalogLoanService
             throw new LoanEditException();
         }
     }
-
-    internal string? OpenedCatalogPath => catalog.OpenedCatalogPath;
 
     public IReadOnlyList<BorrowerDocument> GetBorrowers() => borrowers.GetAll()
         .Where(contact => !contact.IsArchived)
@@ -254,33 +250,6 @@ public sealed class CatalogLoanService
         {
             history.Add(loan);
             await SaveHistoryAsync(property, history);
-        }
-    }
-
-    internal async Task MigrateLegacyLoansAsync(IReadOnlyList<CatalogRecord> entries, CancellationToken cancellationToken)
-    {
-        if (catalog.OpenedCatalogPath is not { } path)
-        {
-            return;
-        }
-
-        var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        var entryIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-        var legacy = new LoanRecordStore<LoanDocument>(storage.OpenCollection("loans"));
-        var loans = legacy.GetAll(record =>
-            string.Equals(record.Fields.GetValueOrDefault("CatalogPath") as string, path, pathComparison) &&
-            record.Fields.GetValueOrDefault("EntryId") is string entryId && entryIds.Contains(entryId));
-
-        foreach (var group in loans.GroupBy(loan => loan.EntryId, StringComparer.Ordinal))
-        {
-            var (property, history) = await OpenHistoryAsync(group.Key, cancellationToken);
-            var ids = history.Select(loan => loan.Id).ToHashSet(StringComparer.Ordinal);
-            var migrated = group.Where(loan => ids.Add(loan.Id)).ToArray();
-            if (migrated.Length > 0)
-            {
-                history.AddRange(migrated);
-                await SaveHistoryAsync(property, history);
-            }
         }
     }
 

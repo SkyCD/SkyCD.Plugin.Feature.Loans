@@ -337,41 +337,6 @@ public sealed class CatalogLoanIntegrationTests
         Assert.Equal("album", Assert.Single(service.GetActiveLoansForContact(first.Id)).EntryId);
     }
 
-    [Fact]
-    public async Task LegacyHistoryMovesToItsItemOnceAndFollowsTheItemAfterSaveAs()
-    {
-        using var workspace = new TestWorkspace();
-        using var database = OpenDatabase(workspace.Root);
-        var catalog = OpenCatalog(database);
-        catalog.Save("album", Document("album", "Album"));
-        var service = LoansTestHost.OpenService(catalog, "original.skycd");
-        var borrower = service.CreateContact("Alice");
-        var legacy = LoansTestHost.CreateStorage(catalog).OpenCollection("loans");
-        legacy.Upsert("legacy-loan", new Dictionary<string, object?>
-        {
-            ["CatalogPath"] = "original.skycd",
-            ["EntryId"] = "album",
-            ["BorrowerId"] = borrower.Id,
-            ["LoanDate"] = "2024-05-01"
-        });
-        legacy.Upsert("another-catalog-loan", new Dictionary<string, object?>
-        {
-            ["CatalogPath"] = "different.skycd",
-            ["EntryId"] = "album",
-            ["BorrowerId"] = borrower.Id
-        });
-
-        CatalogRecord[] entries = [new("album", "Album", CatalogRecordKind.Media)];
-        await service.MigrateLegacyLoansAsync(entries, default);
-        await service.MigrateLegacyLoansAsync(entries, default);
-
-        var movedService = LoansTestHost.OpenService(catalog, "copy.skycd");
-        var loan = Assert.Single(movedService.GetHistory("album"));
-        Assert.Equal("legacy-loan", loan.Id);
-        Assert.Equal(borrower.Id, loan.BorrowerId);
-        Assert.NotNull(legacy.Get("legacy-loan"));
-    }
-
     private static CatalogDocument Document(string id, string name, params (string Key, string Value)[] properties)
     {
         var collection = new PropertiesCollection();

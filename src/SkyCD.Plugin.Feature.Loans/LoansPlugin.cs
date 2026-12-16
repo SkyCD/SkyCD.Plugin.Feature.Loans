@@ -375,7 +375,6 @@ public sealed class LoansPlugin :
             return null;
         }
 
-        await service.MigrateLegacyLoansAsync(entries, cancellationToken);
         var warnings = await new ImportedLoanMapper(service).ImportAsync(entries, cancellationToken);
         Invalidate();
         return new ImportOutcome(warnings, entries.Count);
