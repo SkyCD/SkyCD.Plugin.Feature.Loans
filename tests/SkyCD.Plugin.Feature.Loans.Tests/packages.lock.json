@@ -32,7 +32,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.82, 3.0.0-alpha.82]",
         "resolved": "3.0.0-alpha.82",
-        "contentHash": "OG6FhFUzjjWxJIduUKfUaBzVfHtgTJJ/fZi3clSbduFmTyBzGnLlatGyFkdKKmTWyvb6K6raPjqCXyIjji6Cnw=="
+        "contentHash": "ZLeBwCBFH4F5sQRnze8+DAcpHn1dNJSGICDp+VS7KBib/QRASmM+fWPCGuRXkbyiim/VFYZxqnwN1mpQBwXxHw=="
       },
       "xunit": {
         "type": "Direct",
