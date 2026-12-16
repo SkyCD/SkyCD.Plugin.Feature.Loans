@@ -17,8 +17,21 @@ public static class LoansKeys
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "skycd.loans";
 
-    internal static string DescribeException(Exception exception) =>
-        LocalizationService.Current.DescribeExceptionInNamespace(exception, Namespace);
+    internal static string DescribeException(Exception exception)
+    {
+        // SkyCD.UI.Localization 0.1.0-alpha.6 dropped the DescribeExceptionInNamespace helper, so the
+        // host lookup order is reproduced here with the public SDK exception-key API.
+        var key = ExceptionTranslationKey.FromType(exception.GetType());
+        var arguments = ExceptionTranslationKey.GetArguments(exception);
+        var pluginText = Text.Format(key, arguments);
+        if (pluginText != key)
+        {
+            return pluginText;
+        }
+
+        var coreText = LocalizationService.Current.ForNamespace("core").Format(key, arguments);
+        return coreText != key ? coreText : exception.Message;
+    }
 
     public const string Loans = "dialog.loan.title";
     public const string Borrower = "dialog.loan.label";
