@@ -100,7 +100,7 @@ public sealed class LoansPlugin :
                 {
                     DataContext = new ContactsDialogViewModel(service, Invalidate,
                         async (title, question) => await CatalogQuestionDialog.AskAsync(title, question,
-                            icon: QuestionIcon.Question) == QuestionResult.Yes)
+                            icon: QuestionIcon.Question) == SkyCD.UI.Dialogs.QuestionResult.Yes)
                 }
                 : new ConfigurationMessageView { Text = getText(LoansKeys.ContactsRequireCatalog) },
             token =>
@@ -259,7 +259,7 @@ public sealed class LoansPlugin :
                 entries,
                 () => QuestionDialog.ShowAsync(title, getText(LoansKeys.ConfirmReturn), "↩️"),
                 () => CatalogQuestionDialog.AskAsync(title, getText(LoansKeys.NoActiveLoansToReturn),
-                    QuestionButtons.Ok, icon: QuestionIcon.Information),
+                    SkyCD.UI.Dialogs.QuestionButtons.Ok, icon: QuestionIcon.Information),
                 cancellationToken);
         }
 
