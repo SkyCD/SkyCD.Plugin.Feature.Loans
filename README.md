@@ -6,7 +6,7 @@
 
 # Loans
 
-Loans keeps track of the things you lend out — a camera, a board game, a book — who took them and when they came back. Each item carries its own lending history, and the catalog shows who currently holds an item in a **Lent to** column, marks it with a *Lent* or *Overdue* badge, and lets you search by borrower. The people you lend to live in one shared contact list you can edit, import from and export to vCard (`.vcf`) files.
+Loans keeps track of the things you lend out (a camera, a board game, a book), who took them and when they came back. Each item carries its own lending history, and the catalog shows who currently holds an item in a **Lent to** column, marks it with a *Lent* or *Overdue* badge, and lets you search by borrower. The people you lend to live in one shared contact list you can edit, import from and export to vCard (`.vcf`) files.
 
 ![SkyCD Options dialog with the Loans contacts page selected](.github/images/SkyCD.Plugin.Feature.Loans-options.png)
 
@@ -30,7 +30,7 @@ Loans keeps track of the things you lend out — a camera, a board game, a book 
 2. Select an item in your catalog and choose **Loans → Mark as lent** (the **Lending** toolbar group has the same *Lend*, *Return* and *Edit loan* buttons). Pick the borrower, keep today's date or type one as `2026-12-16`, and optionally add a due date and a note.
 3. Press **Mark as lent**. The item now shows *Alice Johnson* under **Lent to** and a ↗ *Lent* badge; once the due date passes the badge becomes *Overdue*.
 4. When the item comes back, choose **Loans → Mark as returned** and confirm. **Loans → Loan history** opens the item's **Loans** tab, which lists every past loan with its borrower, dates and return date.
-5. **Advanced search** now offers *Active loans*, *Overdue loans* and *Borrower* — for example *Borrower* = *Alice Johnson* returns everything she currently holds.
+5. **Advanced search** now offers *Active loans*, *Overdue loans* and *Borrower*, for example *Borrower* = *Alice Johnson* returns everything she currently holds.
 6. To move your contacts between machines or share them, use **Import vCard…** and **Export vCard…** on the contacts page. Importing a catalog that already stores lending data picks up borrowers, loan dates, due dates and return dates on its own and reports anything it could not read.
 
 Lending history is stored on the catalog items, so save in a catalog format that preserves object properties to carry it to another machine. Borrower names and notes are kept in a protected property: use the same catalog password to read them there.
@@ -40,7 +40,7 @@ Lending history is stored on the catalog items, so save in a catalog format that
 The plugin adds one page, **Options → Loans → Contacts** (screenshot above). The page needs an open catalog; without one it asks you to open one first.
 
 - The list on the left holds every contact, showing its name and display name.
-- The **Details** tab edits the selected contact: **Name** is required and must be unique — SkyCD points out an empty or duplicated name under the field — alongside **Display name**, **Phone**, **Fax**, **E-mail**, **Web page**, **Messenger**, **Address**, **Company**, **Position** and **Comments**.
+- The **Details** tab edits the selected contact: **Name** is required and must be unique (SkyCD points out an empty or duplicated name under the field), alongside **Display name**, **Phone**, **Fax**, **E-mail**, **Web page**, **Messenger**, **Address**, **Company**, **Position** and **Comments**.
 - The **Lent items** tab lists what that contact currently holds, with the loan and due dates and an overdue marker.
 - **New contact** and **Delete contact** manage the list; deleting asks for confirmation, and a contact that still appears in some history cannot be deleted. **Save contact** stores your edits.
 - **Import vCard…** and **Export vCard…** read and write `*.vcf` / `*.vcard` files. Import merges into an existing contact when the e-mail matches, or when a single name matches, and reports how many contacts were added and updated.
