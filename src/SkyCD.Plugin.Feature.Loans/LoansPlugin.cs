@@ -347,6 +347,9 @@ public sealed class LoansPlugin :
         new(EditCommandId, getText(LoansKeys.EditLending), "Loans", 25),
         new(HistoryCommandId, getText(LoansKeys.LoanHistory), "Loans", 30),
         new(ContactsCommandId, getText(LoansKeys.ManageContacts), "Loans", 40)
+        {
+            DisableHostTimeout = true
+        }
     ];
 
     /// <inheritdoc />

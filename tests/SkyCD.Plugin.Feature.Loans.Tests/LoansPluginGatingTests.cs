@@ -31,6 +31,17 @@ public sealed class LoansPluginGatingTests
         }
     };
 
+    [Fact]
+    public void ContactsMenuContributionIgnoresTheHostTimeout()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = OpenDatabase(workspace.Root);
+        var plugin = LoansTestHost.CreatePlugin(CreateProvider(OpenCatalog(database)));
+
+        var contribution = Assert.Single(plugin.GetMenuContributions(), item => item.DisableHostTimeout);
+        Assert.Equal("skycd.loans.contacts", contribution.CommandId);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
