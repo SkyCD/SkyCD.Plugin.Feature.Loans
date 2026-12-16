@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
@@ -14,11 +15,49 @@ public static class LoansKeys
     /// <summary>Short-key lookups in <see cref="Namespace"/>.</summary>
     public static readonly ILocalizationScope Text = LocalizationService.Current.ForNamespace(Namespace);
 
+    // Host core catalog, where every exception type already has a template.
+    private static readonly ILocalizationScope CoreText = LocalizationService.Current.ForNamespace(CoreNamespace);
+
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "skycd.loans";
 
-    internal static string DescribeException(Exception exception) =>
-        LocalizationService.Current.DescribeExceptionInNamespace(exception, Namespace);
+    private const string CoreNamespace = "core";
+
+    /// <summary>
+    /// Describes a failure in the user's language: this plugin's catalog first, then the core exception
+    /// templates, then the raw message. The published localization package dropped its shared exception
+    /// helper, so the plugin walks the same fallback chain over the SDK-derived key.
+    /// </summary>
+    internal static string DescribeException(Exception exception)
+    {
+        var key = ExceptionTranslationKey.FromType(exception.GetType());
+        var fileName = (exception as FileNotFoundException)?.FileName;
+        var arguments = ExceptionTranslationKey.GetArguments(exception);
+        if (arguments.Length == 0 && fileName is { Length: > 0 })
+        {
+            arguments = [fileName];
+        }
+
+        var pluginText = Text.Format(key, arguments);
+        if (pluginText != key)
+        {
+            return pluginText;
+        }
+
+        if (fileName is { Length: > 0 })
+        {
+            // The core catalog distinguishes a missing file from a failure on a known path.
+            var detailedKey = key + "_with_file_name";
+            var detailedText = CoreText.Format(detailedKey, arguments);
+            if (detailedText != detailedKey)
+            {
+                return detailedText;
+            }
+        }
+
+        var coreText = CoreText.Format(key, arguments);
+        return coreText == key ? exception.Message : coreText;
+    }
 
     public const string Loans = "dialog.loan.title";
     public const string Borrower = "dialog.loan.label";
