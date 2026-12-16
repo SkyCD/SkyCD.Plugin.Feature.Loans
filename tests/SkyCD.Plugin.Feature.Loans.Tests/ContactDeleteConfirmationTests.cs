@@ -21,7 +21,7 @@ public sealed class ContactDeleteConfirmationTests
     [Fact]
     public async Task DeleteContactAsksForConfirmationAndDeletesOnYes()
     {
-        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+        TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
                 TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
         try
         {
@@ -50,7 +50,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+            TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
                 TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
         }
     }
@@ -60,7 +60,7 @@ public sealed class ContactDeleteConfirmationTests
     [InlineData(QuestionResult.Cancel)]
     public async Task DeleteContactKeepsDataWhenConfirmationDeclines(QuestionResult answer)
     {
-        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+        TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
                 TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
         try
         {
@@ -84,7 +84,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+            TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
                 TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
         }
     }
@@ -92,7 +92,7 @@ public sealed class ContactDeleteConfirmationTests
     [Fact]
     public async Task DeleteContactProceedsWithoutPromptWhenNoDialogApiIsProvided()
     {
-        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+        TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
                 TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
         try
         {
@@ -110,7 +110,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+            TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
                 TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
         }
     }
@@ -118,7 +118,7 @@ public sealed class ContactDeleteConfirmationTests
     [Fact]
     public async Task DeleteContactDiscardsUnsavedDraftWithoutPrompting()
     {
-        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+        TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
                 TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
         try
         {
@@ -138,7 +138,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+            TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
                 TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
         }
     }
