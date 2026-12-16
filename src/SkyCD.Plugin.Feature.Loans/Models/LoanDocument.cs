@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Text.Json.Serialization;
 
 namespace SkyCD.Plugin.Feature.Loans.Models;
 
@@ -17,7 +18,11 @@ public sealed class LoanDocument
 
     public string? ReturnDate { get; set; }
 
-    public string? Note { get; init; }
+    [JsonIgnore]
+    public string? Note { get; set; }
+
+    [JsonIgnore]
+    public string? BorrowerName { get; set; }
 
     public string? SourceId { get; init; }
 

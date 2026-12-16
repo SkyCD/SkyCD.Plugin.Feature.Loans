@@ -1,8 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Couchbase.Lite;
 using SkyCD.Core.Storage;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
@@ -10,6 +14,7 @@ using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Extensions;
 using SkyCD.TestSupport;
 
 namespace SkyCD.Plugin.Feature.Loans.Tests;
@@ -35,17 +40,13 @@ internal static class LoansTestHost
         public string? OpenedCatalogPath => state.Path;
 
         public IQueryable<CatalogRecord> QueryDocuments() =>
-            (state.Repository?.GetAll() ?? []).Select(entry =>
-                new CatalogRecord(entry.Id, entry.Name, CatalogRecordKind.Media) { Properties = entry.Properties })
-                .AsQueryable();
+            new TestQuery((state.Repository?.GetAll() ?? []).Select(Project).AsQueryable(), state.Repository!);
 
-        public Task<ICatalogItemProperty?> OpenItemPropertyAsync(string entryId, string name,
-            CancellationToken cancellationToken = default)
-        {
-            return Task.FromResult<ICatalogItemProperty?>(state.Repository?.Get(entryId) is { } entry
-                ? new ItemProperty(state.Repository, entryId, name, entry.Properties.GetValueOrDefault(name) as string)
-                : null);
-        }
+        public Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(state.Repository?.Get(id) is { } entry ? Project(entry) : null);
+
+        private static CatalogRecord Project(SkyCD.Documents.CatalogDocument entry) =>
+            new(entry.Id, entry.Name, CatalogRecordKind.Media) { Properties = entry.Properties };
 
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -57,22 +58,61 @@ internal static class LoansTestHost
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
-    private sealed class ItemProperty(CatalogDocumentRepository repository, string id, string key,
-        string? value) : ICatalogItemProperty
+    private sealed class TestQuery(IQueryable<CatalogRecord> records, CatalogDocumentRepository repository)
+        : IQueryable<CatalogRecord>, IQueryProvider
     {
-        public string? Value => value;
+        public Type ElementType => typeof(CatalogRecord);
 
-        public Task<bool> TrySetAsync(string? next, CancellationToken cancellationToken = default)
+        public Expression Expression => records.Expression;
+
+        public IQueryProvider Provider => this;
+
+        public IEnumerator<CatalogRecord> GetEnumerator() => records.GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public IQueryable CreateQuery(Expression expression) =>
+            Wrap(records.Provider.CreateQuery(expression));
+
+        public IQueryable<T> CreateQuery<T>(Expression expression) =>
+            (IQueryable<T>)Wrap(records.Provider.CreateQuery<T>(expression));
+
+        private IQueryable Wrap(IQueryable query) =>
+            query is IQueryable<CatalogRecord> items ? new TestQuery(items, repository) : query;
+
+        public object? Execute(Expression expression)
         {
-            var entry = repository.Get(id);
-            if (entry is null || !Equals(entry.Properties.GetValueOrDefault(key), value))
+            if (expression is not MethodCallExpression call ||
+                call.Method.DeclaringType != typeof(CatalogQueryExtensions) ||
+                call.Method.Name != nameof(CatalogQueryExtensions.ExecuteUpdateAsync) ||
+                call.Arguments[1] is not ConstantExpression
+                {
+                    Value: (Expression<Func<CatalogRecord, object?>> Property, object? Value)[] assignments
+                })
             {
-                return Task.FromResult(false);
+                return records.Provider.Execute(expression);
             }
 
-            var properties = new PropertiesCollection(entry.Properties) { [key] = next };
-            repository.Save(id, entry.WithProperties(properties));
-            return Task.FromResult(true);
+            var matches = records.Provider.CreateQuery<CatalogRecord>(call.Arguments[0]).ToArray();
+            foreach (var record in matches)
+            {
+                var document = repository.Get(record.Id)!;
+                var properties = new PropertiesCollection(document.Properties);
+                foreach (var (property, value) in assignments)
+                {
+                    var selector = (MethodCallExpression)property.Body;
+                    var name = Expression.Lambda<Func<string>>(selector.Arguments[0]).Compile()();
+                    properties[name] = value is JsonElement { ValueKind: JsonValueKind.Object } json
+                        ? new MutableDictionaryObject(json.GetRawText()).ToDictionary()
+                        : value;
+                }
+
+                repository.Save(document.Id, document.WithProperties(properties));
+            }
+
+            return Task.FromResult(matches.Length);
         }
+
+        public TResult Execute<TResult>(Expression expression) => (TResult)Execute(expression)!;
     }
 }

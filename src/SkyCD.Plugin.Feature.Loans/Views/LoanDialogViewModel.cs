@@ -132,7 +132,7 @@ public sealed partial class LoanDialogViewModel : ObservableObject
         SelectedBorrower = Borrowers.FirstOrDefault(contact => contact.Id == borrowerId);
         var selectedId = SelectedLoan?.Id;
         History = service.GetHistory(entryId).Select(loan => new LoanHistoryRow(
-            loan.Id, Describe(loan, service.GetBorrowerName(loan.BorrowerId)), loan.IsActive)).ToArray();
+            loan.Id, Describe(loan, service.GetBorrowerName(loan)), loan.IsActive)).ToArray();
         SelectedLoan = History.FirstOrDefault(loan => loan.Id == selectedId)
             ?? History.FirstOrDefault(loan => loan.IsActive);
     }

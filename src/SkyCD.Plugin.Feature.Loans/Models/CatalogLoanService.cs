@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Extensions;
 using SkyCD.Plugin.Feature.Loans.Exceptions;
 using SkyCD.Plugin.Feature.Loans.Import;
 using SkyCD.Plugin.Feature.Loans.Parsing;
@@ -29,22 +30,54 @@ public sealed class CatalogLoanService
     private IEnumerable<LoanDocument> ReadAllLoans() =>
         catalog.QueryDocuments().AsEnumerable().SelectMany(ReadHistory);
 
-    internal static IReadOnlyList<LoanDocument> ReadHistory(CatalogRecord entry) =>
-        ReadHistory(entry.Properties.GetValueOrDefault(HistoryProperty) as string);
-
-    private static List<LoanDocument> ReadHistory(string? value) =>
-        value is null ? [] : JsonSerializer.Deserialize<List<LoanDocument>>(value) ?? [];
-
-    private async Task<(ICatalogItemProperty Property, List<LoanDocument> History)> OpenHistoryAsync(string entryId,
-        CancellationToken cancellationToken = default)
+    internal static List<LoanDocument> ReadHistory(CatalogRecord entry)
     {
-        var property = await catalog.OpenItemPropertyAsync(entryId, HistoryProperty, cancellationToken) ?? throw new LoanEditException();
-        return (property, ReadHistory(property.Value));
+        if (entry.Properties.GetValueOrDefault(HistoryProperty) is not { } value)
+        {
+            return [];
+        }
+
+        var history = value is JsonElement json ? json : JsonSerializer.SerializeToElement(value);
+        if (history.ValueKind != JsonValueKind.Object ||
+            !history.TryGetProperty("loans", out var entries) || entries.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var loans = entries.Deserialize<List<LoanDocument>>(JsonSerializerOptions.Web) ?? [];
+        if (history.TryGetProperty(LoanHistory.PrivateField, out var field) && field.ValueKind == JsonValueKind.Object)
+        {
+            var details = field.Deserialize<Dictionary<string, LoanDetails>>(JsonSerializerOptions.Web) ?? [];
+            foreach (var loan in loans)
+            {
+                if (details.TryGetValue(loan.Id, out var detail))
+                {
+                    loan.Note = detail.Note;
+                    loan.BorrowerName = detail.BorrowerName;
+                }
+            }
+        }
+
+        return loans;
     }
 
-    private static async Task SaveHistoryAsync(ICatalogItemProperty property, List<LoanDocument> history)
+    private async Task<List<LoanDocument>> LoadHistoryAsync(string entryId, CancellationToken cancellationToken = default)
     {
-        if (!await property.TrySetAsync(JsonSerializer.Serialize(history)))
+        var entry = await catalog.GetDocumentAsync(entryId, cancellationToken) ?? throw new LoanEditException();
+        return ReadHistory(entry);
+    }
+
+    private async Task SaveHistoryAsync(string entryId, List<LoanDocument> history,
+        CancellationToken cancellationToken = default)
+    {
+        var details = history.ToDictionary(loan => loan.Id,
+            loan => new LoanDetails(loan.Note, borrowers.Get(loan.BorrowerId)?.Name ?? loan.BorrowerName),
+            StringComparer.Ordinal);
+        var value = JsonSerializer.SerializeToElement(new LoanHistory(history, details), JsonSerializerOptions.Web);
+        var updated = await catalog.QueryDocuments().Where(entry => entry.Id == entryId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Properties[HistoryProperty], value),
+                cancellationToken);
+        if (updated != 1)
         {
             throw new LoanEditException();
         }
@@ -59,7 +92,8 @@ public sealed class CatalogLoanService
 
     public BorrowerDocument? GetContact(string id) => borrowers.Get(id) is { IsArchived: false } contact ? contact : null;
 
-    internal string GetBorrowerName(string id) => borrowers.Get(id)?.Name ?? string.Empty;
+    internal string GetBorrowerName(LoanDocument loan) =>
+        borrowers.Get(loan.BorrowerId)?.Name ?? loan.BorrowerName ?? string.Empty;
 
     public bool IsContactInUse(string contactId) => ReadAllLoans()
         .Any(loan => string.Equals(loan.BorrowerId, contactId, StringComparison.Ordinal));
@@ -181,13 +215,13 @@ public sealed class CatalogLoanService
             {
                 var active = group.OrderByDescending(loan => loan.LoanDate, StringComparer.Ordinal)
                     .ThenBy(loan => loan.Id, StringComparer.Ordinal).First();
-                return (names.GetValueOrDefault(active.BorrowerId, string.Empty), group.Any(loan => loan.IsOverdue(today)));
+                return (names.GetValueOrDefault(active.BorrowerId, active.BorrowerName ?? string.Empty), group.Any(loan => loan.IsOverdue(today)));
             }, StringComparer.Ordinal);
     }
 
     internal async Task LendAsync(string entryId, string borrowerId, DateOnly date, DateOnly? due, string? note)
     {
-        var (property, history) = await OpenHistoryAsync(entryId);
+        var history = await LoadHistoryAsync(entryId);
         if (GetContact(borrowerId) is null || due < date || history.Any(loan => loan.IsActive))
         {
             throw new LoanEditException();
@@ -202,12 +236,12 @@ public sealed class CatalogLoanService
             DueDate = due is { } dueDate ? FormatDate(dueDate) : null,
             Note = note?.Trim()
         });
-        await SaveHistoryAsync(property, history);
+        await SaveHistoryAsync(entryId, history);
     }
 
     internal async Task EditAsync(string entryId, string loanId, string borrowerId, DateOnly date, DateOnly? due, string? note)
     {
-        var (property, history) = await OpenHistoryAsync(entryId);
+        var history = await LoadHistoryAsync(entryId);
         var loan = FindActiveLoan(history, loanId);
         if (GetContact(borrowerId) is null || due < date)
         {
@@ -224,12 +258,12 @@ public sealed class CatalogLoanService
             Note = note?.Trim(),
             SourceId = loan.SourceId
         };
-        await SaveHistoryAsync(property, history);
+        await SaveHistoryAsync(entryId, history);
     }
 
     internal async Task ReturnAsync(string entryId, string loanId, DateOnly date)
     {
-        var (property, history) = await OpenHistoryAsync(entryId);
+        var history = await LoadHistoryAsync(entryId);
         var loan = FindActiveLoan(history, loanId);
         if (LoanDocument.TryReadDate(loan.LoanDate, out var lent) && date < lent)
         {
@@ -237,7 +271,7 @@ public sealed class CatalogLoanService
         }
 
         loan.ReturnDate = FormatDate(date);
-        await SaveHistoryAsync(property, history);
+        await SaveHistoryAsync(entryId, history);
     }
 
     private static LoanDocument FindActiveLoan(IEnumerable<LoanDocument> history, string loanId) =>
@@ -245,11 +279,11 @@ public sealed class CatalogLoanService
 
     internal async Task AddImportedLoanAsync(LoanDocument loan)
     {
-        var (property, history) = await OpenHistoryAsync(loan.EntryId);
+        var history = await LoadHistoryAsync(loan.EntryId);
         if (!history.Any(existing => existing.Id == loan.Id))
         {
             history.Add(loan);
-            await SaveHistoryAsync(property, history);
+            await SaveHistoryAsync(loan.EntryId, history);
         }
     }
 

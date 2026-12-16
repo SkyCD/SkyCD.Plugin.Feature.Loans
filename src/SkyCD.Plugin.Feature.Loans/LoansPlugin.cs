@@ -31,7 +31,7 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// models, views and localization live in this assembly; the host only renders the contributions.
 /// </summary>
 public sealed class LoansPlugin :
-    IPluginCapability, ICatalogFeaturePluginCapability,
+    IPluginCapability, IHasSecretProperties, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability,
     IMenuPluginCapability, IPluginConfigurationCapability
 {
@@ -49,6 +49,8 @@ public sealed class LoansPlugin :
         getText = registry is null ? key => LoansKeys.Text.Get(key) : registry.Get;
         registry?.RegisterCatalog(Catalogs);
     }
+
+    public string[] SecretPropertiesNames => [$"{CatalogLoanService.HistoryProperty}.{LoanHistory.PrivateField}"];
 
     internal const string PluginId = "skycd.loans";
 
@@ -132,7 +134,7 @@ public sealed class LoansPlugin :
                 var overdue = loan.IsOverdue(today);
                 decorations.Add(new EntryDecoration(entry.Id,
                     getText(overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge), "↗",
-                    service.GetBorrowerName(loan.BorrowerId), overdue));
+                    service.GetBorrowerName(loan), overdue));
             }
         }
 
@@ -151,14 +153,14 @@ public sealed class LoansPlugin :
             "skycd.loans.lentTo",
             getText(LoansKeys.LentTo),
             55,
-            entry => GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan.BorrowerId) : null)
+            entry => GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null)
     ];
 
     /// <inheritdoc />
     public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields()
     {
         string? Borrower(CatalogRecord entry) =>
-            GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan.BorrowerId) : null;
+            GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
         return
         [
             new(

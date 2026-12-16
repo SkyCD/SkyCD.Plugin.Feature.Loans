@@ -337,6 +337,30 @@ public sealed class CatalogLoanIntegrationTests
         Assert.Equal("album", Assert.Single(service.GetActiveLoansForContact(first.Id)).EntryId);
     }
 
+    [Fact]
+    public async Task LoanHistoryTravelsWithTheItemWithoutTheOriginalContactStore()
+    {
+        using var sourceWorkspace = new TestWorkspace();
+        using var sourceDatabase = OpenDatabase(sourceWorkspace.Root);
+        var source = OpenCatalog(sourceDatabase);
+        source.Save("disc", Document("disc", "Disc"));
+        var service = LoansTestHost.OpenService(source);
+        var borrower = service.CreateContact("Alice");
+        await service.LendAsync("disc", borrower.Id, new DateOnly(2026, 12, 16), null, "Private note");
+
+        using var destinationWorkspace = new TestWorkspace();
+        using var destinationDatabase = OpenDatabase(destinationWorkspace.Root);
+        var destination = OpenCatalog(destinationDatabase);
+        destination.Save("disc", source.Get("disc")!);
+
+        var destinationService = LoansTestHost.OpenService(destination);
+        Assert.Empty(destinationService.GetContacts());
+        var loan = Assert.Single(destinationService.GetHistory("disc"));
+        Assert.Equal("Alice", destinationService.GetBorrowerName(loan));
+        Assert.Equal("Private note", loan.Note);
+        Assert.Equal("2026-12-16", loan.LoanDate);
+    }
+
     private static CatalogDocument Document(string id, string name, params (string Key, string Value)[] properties)
     {
         var collection = new PropertiesCollection();
