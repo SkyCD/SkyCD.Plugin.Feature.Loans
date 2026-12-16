@@ -26,4 +26,4 @@ jobs:
       publish: true
       display-name: Loans
       max-host-version: '3.2147483647.2147483647.2147483647'
-      min-host-version: '3.0.4'
+      min-host-version: '3.0.3'

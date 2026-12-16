@@ -6,6 +6,8 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.Feature.Loans.Models;
 
@@ -13,11 +15,12 @@ namespace SkyCD.Plugin.Feature.Loans.Import;
 
 public sealed class ImportedLoanMapper(CatalogLoanService service)
 {
-    public IReadOnlyList<string> Import(IReadOnlyList<CatalogRecord> entries)
+    public async Task<IReadOnlyList<string>> ImportAsync(IReadOnlyList<CatalogRecord> entries, CancellationToken cancellationToken = default)
     {
         var warnings = new List<string>();
         foreach (var entry in entries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var properties = new Dictionary<string, object?>(StringComparer.CurrentCultureIgnoreCase);
             foreach (var (name, value) in entry.Properties)
@@ -66,9 +69,9 @@ public sealed class ImportedLoanMapper(CatalogLoanService service)
             }
 
             var existing = service.GetHistory(entry.Id).ToDictionary(loan => loan.Id, StringComparer.Ordinal);
-            void Save(string name, string? loaned, string? due, string? returned, string? uid, string? rawHistoryId = null)
+            async Task SaveAsync(string name, string? loaned, string? due, string? returned, string? uid, string? rawHistoryId = null)
             {
-                var key = JsonSerializer.Serialize(new[] { OperatingSystem.IsWindows() ? service.CatalogPath.ToUpperInvariant() : service.CatalogPath, entry.Id, uid, rawHistoryId, name, loaned, due, returned });
+                var key = JsonSerializer.Serialize(new[] { entry.Id, uid, rawHistoryId, name, loaned, due, returned });
                 var id = "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
                 if (existing.ContainsKey(id))
                 {
@@ -79,7 +82,6 @@ public sealed class ImportedLoanMapper(CatalogLoanService service)
                 var loan = new LoanDocument
                 {
                     Id = id,
-                    CatalogPath = service.CatalogPath,
                     EntryId = entry.Id,
                     BorrowerId = contact.Id,
                     LoanDate = loaned,
@@ -87,13 +89,13 @@ public sealed class ImportedLoanMapper(CatalogLoanService service)
                     ReturnDate = returned,
                     SourceId = uid
                 };
-                service.Save(loan);
+                await service.AddImportedLoanAsync(loan);
                 existing.Add(id, loan);
             }
 
             if (borrower is not null)
             {
-                Save(borrower, loanDate ?? lendDate, dueDate, null, sourceId);
+                await SaveAsync(borrower, loanDate ?? lendDate, dueDate, null, sourceId);
             }
             else
             {
@@ -133,7 +135,7 @@ public sealed class ImportedLoanMapper(CatalogLoanService service)
                         continue;
                     }
 
-                    Save(name, lent, null, returned, null, i.ToString(CultureInfo.InvariantCulture));
+                    await SaveAsync(name, lent, null, returned, null, i.ToString(CultureInfo.InvariantCulture));
                 }
 
                 if (count % 3 != 0)

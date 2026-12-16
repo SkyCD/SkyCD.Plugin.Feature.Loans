@@ -73,7 +73,7 @@ public sealed partial class LoanDialogViewModel : ObservableObject
     private bool CanManageBorrowers() => openContactsAsync is not null;
 
     [RelayCommand]
-    private void MarkLent() => Apply(() =>
+    private Task MarkLentAsync() => ApplyAsync(async () =>
     {
         if (SelectedBorrower is null || !TryDate(LoanDate, out var lent))
         {
@@ -88,34 +88,34 @@ public sealed partial class LoanDialogViewModel : ObservableObject
 
         if (editLoan is null)
         {
-            service.Lend(entryId, SelectedBorrower.Id, lent, due, Note);
+            await service.LendAsync(entryId, SelectedBorrower.Id, lent, due, Note);
         }
         else
         {
-            service.Edit(entryId, editLoan.Id, SelectedBorrower.Id, lent, due, Note);
+            await service.EditAsync(entryId, editLoan.Id, SelectedBorrower.Id, lent, due, Note);
         }
         SelectedLoan = null;
     });
 
     [RelayCommand(CanExecute = nameof(CanMarkReturned))]
-    private void MarkReturned() => Apply(() =>
+    private Task MarkReturnedAsync() => ApplyAsync(async () =>
     {
         if (SelectedLoan is not { IsActive: true } loan)
         {
             throw new LoanEditException();
         }
 
-        service.Return(entryId, loan.Id, DateOnly.FromDateTime(DateTime.Today));
+        await service.ReturnAsync(entryId, loan.Id, DateOnly.FromDateTime(DateTime.Today));
     });
 
     private bool CanMarkReturned() => SelectedLoan is { IsActive: true };
 
-    private void Apply(Action action)
+    private async Task ApplyAsync(Func<Task> action)
     {
         Error = string.Empty;
         try
         {
-            action();
+            await action();
             Reload();
             onChanged();
         }
@@ -130,10 +130,9 @@ public sealed partial class LoanDialogViewModel : ObservableObject
         var borrowerId = SelectedBorrower?.Id;
         Borrowers = service.GetBorrowers();
         SelectedBorrower = Borrowers.FirstOrDefault(contact => contact.Id == borrowerId);
-        var names = Borrowers.ToDictionary(contact => contact.Id, contact => contact.Name, StringComparer.Ordinal);
         var selectedId = SelectedLoan?.Id;
         History = service.GetHistory(entryId).Select(loan => new LoanHistoryRow(
-            loan.Id, Describe(loan, names.GetValueOrDefault(loan.BorrowerId, string.Empty)), loan.IsActive)).ToArray();
+            loan.Id, Describe(loan, service.GetBorrowerName(loan)), loan.IsActive)).ToArray();
         SelectedLoan = History.FirstOrDefault(loan => loan.Id == selectedId)
             ?? History.FirstOrDefault(loan => loan.IsActive);
     }

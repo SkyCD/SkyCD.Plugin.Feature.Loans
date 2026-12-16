@@ -1,6 +1,6 @@
 # Loans for SkyCD
 
-Loans tracks borrowers and catalog lending history, adds loan indicators and search fields, and imports and exports vCard contacts. Install **Loans** from the SkyCD Marketplace. The host migrates existing bundled Loans data during discovery.
+Loans tracks borrowers and catalog lending history, adds loan indicators and search fields, and imports and exports vCard contacts. Install **Loans** from the SkyCD Marketplace. Loans stores history on catalog items and keeps shared contacts in app-wide plugin storage. Save in a catalog format that preserves object properties to take the history to another machine. Use the same catalog password to unlock borrower names and notes there. Loans also imports lending data from supported catalog formats.
 
 ## Build and test
 
