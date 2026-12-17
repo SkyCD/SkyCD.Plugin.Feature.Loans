@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Mail;
 using System.Text;
+using System.Text.Json;
 using SkyCD.Text.Encodings;
 using SkyCD.Plugin.Feature.Loans.Models;
 using vCardLib.Deserialization;
@@ -20,6 +21,8 @@ namespace SkyCD.Plugin.Feature.Loans.Parsing;
 /// </summary>
 public static class VCardCodec
 {
+    private const string ContactMethodsProperty = "X-SKYCD-CONTACT-METHODS";
+
     public static IReadOnlyList<BorrowerDocument> Parse(string text)
     {
         var contacts = new List<BorrowerDocument>();
@@ -30,6 +33,7 @@ public static class VCardCodec
             {
                 var contact = Map(parsed, company);
                 Normalize(contact);
+                RestoreContactMethods(contact, card);
                 if (contact.Name.Length > 0)
                 {
                     contacts.Add(contact);
@@ -353,7 +357,7 @@ public static class VCardCodec
                 : new Name(contact.Name, null, null, null, null),
             Note = NullIfEmpty(contact.Comments),
             Title = NullIfEmpty(contact.Position),
-            Url = string.IsNullOrWhiteSpace(contact.WebPage) ? null : new Url(contact.WebPage),
+            Url = string.IsNullOrWhiteSpace(contact.WebPage) ? null : new Url(EscapeNewlines(contact.WebPage)),
             Organization = contact.VCardOrganization is { } structuredOrganization
                 ? new Organization(structuredOrganization.Name, structuredOrganization.PrimaryUnit,
                     structuredOrganization.SecondaryUnit)
@@ -362,19 +366,44 @@ public static class VCardCodec
                     : new Organization(contact.Company, null, null)
         };
 
-        foreach (var number in contact.Phone.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        if (contact.ContactMethods is { } methods)
         {
-            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Voice));
-        }
+            foreach (var method in methods)
+            {
+                var value = EscapeNewlines(method.Value);
+                switch (method.Kind)
+                {
+                    case BorrowerContactMethod.Phone:
+                        card.PhoneNumbers.Add(new TelephoneNumber(value, TelephoneNumberType.Voice));
+                        break;
+                    case BorrowerContactMethod.Fax:
+                        card.PhoneNumbers.Add(new TelephoneNumber(value, TelephoneNumberType.Fax));
+                        break;
+                    case BorrowerContactMethod.Email:
+                        card.EmailAddresses.Add(new EmailAddress(value));
+                        break;
+                }
+            }
 
-        foreach (var number in contact.Fax.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-        {
-            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Fax));
+            var payload = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(methods));
+            card.CustomFields.Add(new KeyValuePair<string, string>(ContactMethodsProperty, payload));
         }
-
-        foreach (var email in GetEmailValues(contact.Email))
+        else
         {
-            card.EmailAddresses.Add(new EmailAddress(email));
+            foreach (var number in contact.Phone.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Voice));
+            }
+
+            foreach (var number in contact.Fax.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Fax));
+            }
+
+            foreach (var email in GetEmailValues(contact.Email))
+            {
+                card.EmailAddresses.Add(new EmailAddress(email));
+            }
         }
 
         if (contact.VCardAddresses.Count > 0)
@@ -393,10 +422,32 @@ public static class VCardCodec
 
         if (!string.IsNullOrWhiteSpace(contact.Messenger))
         {
-            card.CustomFields.Add(new KeyValuePair<string, string>("IMPP", contact.Messenger));
+            card.CustomFields.Add(new KeyValuePair<string, string>("IMPP", EscapeNewlines(contact.Messenger)));
         }
 
         return card;
+    }
+
+    private static void RestoreContactMethods(BorrowerDocument contact, IReadOnlyList<string> lines)
+    {
+        var property = lines.FirstOrDefault(line => IsProperty(line, ContactMethodsProperty));
+        if (property is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var bytes = Convert.FromBase64String(property[(FindUnquotedSeparator(property, ':') + 1)..]);
+            if (JsonSerializer.Deserialize<List<BorrowerContactMethod>>(bytes) is { } methods)
+            {
+                contact.SetContactMethods(methods);
+            }
+        }
+        catch (Exception exception) when (exception is FormatException or JsonException)
+        {
+            // The standard vCard fields remain usable if the extension is malformed.
+        }
     }
 
     private static IEnumerable<string> GetEmailValues(string value)

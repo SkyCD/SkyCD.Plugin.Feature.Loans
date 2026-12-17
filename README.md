@@ -40,10 +40,10 @@ Lending history is stored on the catalog items, so save in a catalog format that
 The plugin adds one page, **Options → Loans → Contacts** (screenshot above). The page needs an open catalog; without one it asks you to open one first.
 
 - The list on the left holds every contact, showing its name and display name.
-- The **Details** tab edits the selected contact: **Name** is required and must be unique (SkyCD points out an empty or duplicated name under the field), alongside **Display name**, **Phone**, **Fax**, **E-mail**, **Web page**, **Messenger**, **Address**, **Company**, **Position** and **Comments**.
+- The **Details** tab edits the selected contact: **Name** is required and must be unique (SkyCD points out an empty or duplicated name under the field), alongside **Display name**, **Company**, **Position**, **Address** and **Comments**. Contact information is edited as rows with an editable type and value; the type list suggests phone, e-mail, web page, fax, messenger and common chat or social platforms, and also accepts a custom name.
 - The **Lent items** tab lists what that contact currently holds, with the loan and due dates and an overdue marker.
-- **New contact** and **Delete contact** manage the list; deleting asks for confirmation, and a contact that still appears in some history cannot be deleted. **Save contact** stores your edits.
-- **Import vCard…** and **Export vCard…** read and write `*.vcf` / `*.vcard` files. Import merges into an existing contact when the e-mail matches, or when a single name matches, and reports how many contacts were added and updated.
+- **New contact** sits above the list; **Delete contact** and **Save contact** sit below the editor. Deleting asks for confirmation, and a contact that still appears in some history cannot be deleted.
+- **Import vCard…** and **Export vCard…** sit below the list and read and write `*.vcf` / `*.vcard` files. Import merges into an existing contact when the e-mail matches, or when a single name matches, and reports how many contacts were added and updated. Export writes standard vCard fields for other apps and keeps repeatable contact methods and custom platform names for reimport into SkyCD.
 - Contacts live in the plugin's own SkyCD database, so the same list is available in every catalog.
 
 ## Contributing

@@ -336,11 +336,22 @@ public sealed class CatalogLoanService
     {
         target.DisplayName = Prefer(source.DisplayName, target.DisplayName);
         target.Comments = Prefer(source.Comments, target.Comments);
-        target.Phone = Prefer(source.Phone, target.Phone);
-        target.Fax = Prefer(source.Fax, target.Fax);
-        target.Email = Prefer(source.Email, target.Email);
-        target.WebPage = Prefer(source.WebPage, target.WebPage);
-        target.Messenger = Prefer(source.Messenger, target.Messenger);
+        if (source.ContactMethods is not null || target.ContactMethods is not null)
+        {
+            var incoming = source.GetContactMethods().ToArray();
+            var kinds = incoming.Select(method => method.Kind).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            target.SetContactMethods(target.GetContactMethods()
+                .Where(method => !kinds.Contains(method.Kind)).Concat(incoming));
+        }
+        else
+        {
+            target.Phone = Prefer(source.Phone, target.Phone);
+            target.Fax = Prefer(source.Fax, target.Fax);
+            target.Email = Prefer(source.Email, target.Email);
+            target.WebPage = Prefer(source.WebPage, target.WebPage);
+            target.Messenger = Prefer(source.Messenger, target.Messenger);
+        }
+
         target.Address = Prefer(source.Address, target.Address);
         target.Company = Prefer(source.Company, target.Company);
         target.Position = Prefer(source.Position, target.Position);

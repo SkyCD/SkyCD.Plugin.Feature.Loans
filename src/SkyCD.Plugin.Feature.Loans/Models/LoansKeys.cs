@@ -92,6 +92,16 @@ public static class LoansKeys
     public const string NoLentItems = "window.general.no_lent_items";
     public const string ManageContacts = "window.general.manage_contacts";
     public const string Contacts = "window.contacts.label";
+    public const string ChooseContactHint = "dialog.contact.choose_hint";
+    public const string ContactIdentity = "dialog.contact.identity";
+    public const string ContactChannels = "dialog.contact.channels";
+    public const string ContactWork = "dialog.contact.work";
+    public const string ContactMethodType = "dialog.contact.method_type";
+    public const string ContactMethodValue = "dialog.contact.method_value";
+    public const string AddContactMethod = "dialog.contact.add_method";
+    public const string RemoveContactMethod = "dialog.contact.remove_method";
+    public const string ContactType = "dialog.contact.type";
+    public const string ContactValue = "dialog.contact.value";
     public const string ContactDetails = "dialog.contact.details";
     public const string ContactDisplayName = "dialog.contact.display_name";
     public const string ContactName = "dialog.contact.name";
