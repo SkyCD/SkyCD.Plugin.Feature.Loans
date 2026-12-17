@@ -35,30 +35,38 @@ internal static class LoansTestHost
     private static IPluginDatabaseService CreateStorage(CatalogDocumentRepository repository) =>
         new AppPluginStorageApi(repository.Collection.Database, LoansPlugin.PluginId);
 
-    private sealed class TestCatalog(OpenCatalogState state) : ICatalogService, ICatalogRepository
+    private sealed class TestCatalog(OpenCatalogState state) : ICatalogService
     {
-        public string Id => "loan-test";
-        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
+        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => new TestCatalogRepository(state);
+
         public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
-        public void Dispose() { }
-
-        public IQueryable<CatalogRecord> QueryDocuments() =>
-            new TestQuery((state.Repository?.GetAll() ?? []).Select(Project).AsQueryable(), state.Repository!);
-
-        public Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
-            Task.FromResult(state.Repository?.Get(id) is { } entry ? Project(entry) : null);
 
         private static CatalogRecord Project(SkyCD.Documents.CatalogDocument entry) =>
             new(entry.Id, entry.Name, CatalogRecordKind.Media) { Properties = entry.Properties };
 
-        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        private sealed class TestCatalogRepository(OpenCatalogState state) : ICatalogRepository
+        {
+            public string Id => state.Path ?? string.Empty;
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            public IQueryable<CatalogRecord> QueryDocuments() =>
+                new TestQuery((state.Repository?.GetAll() ?? []).Select(Project).AsQueryable(), state.Repository!);
 
-        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            public Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
+                Task.FromResult(state.Repository?.Get(id) is { } entry ? Project(entry) : null);
+
+            public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+                CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+            public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+                CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+            public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+                CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+            public void Dispose()
+            {
+            }
+        }
     }
 
     private sealed class TestQuery(IQueryable<CatalogRecord> records, CatalogDocumentRepository repository)

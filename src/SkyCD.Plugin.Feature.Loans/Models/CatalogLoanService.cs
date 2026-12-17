@@ -27,7 +27,7 @@ public sealed class CatalogLoanService
         borrowers = new(storage.OpenCollection("borrowers"));
     }
 
-    private IEnumerable<LoanDocument> ReadAllLoans()
+    private LoanDocument[] ReadAllLoans()
     {
         using var repository = catalog.GetCatalogRepository();
         return repository.QueryDocuments().AsEnumerable().SelectMany(ReadHistory).ToArray();
@@ -106,7 +106,8 @@ public sealed class CatalogLoanService
     public string GetEntryName(string entryId)
     {
         using var repository = catalog.GetCatalogRepository();
-        return repository.QueryDocuments().Where(entry => entry.Id == entryId).Take(1).Select(entry => entry.Name).AsEnumerable().FirstOrDefault() ?? entryId;
+        return repository.QueryDocuments().Where(entry => entry.Id == entryId).Take(1).Select(entry => entry.Name)
+            .AsEnumerable().FirstOrDefault() ?? entryId;
     }
 
     public IReadOnlyList<LoanDocument> GetActiveLoansForContact(string contactId) => ReadAllLoans()
