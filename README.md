@@ -27,9 +27,9 @@ Loans keeps track of the things you lend out (a camera, a board game, a book), w
 ## Usage
 
 1. Open **Options → Loans → Contacts** and press **New contact**. Type a name (for example *Alice Johnson*), add a phone number, e-mail or company if you like, then press **Save contact**.
-2. Select an item in your catalog and choose **Loans → Mark as lent** (the **Lending** toolbar group has the same *Lend*, *Return* and *Edit loan* buttons). Pick the borrower, keep today's date or type one as `2026-12-16`, and optionally add a due date and a note.
+2. Select an item in your catalog, open its context menu and choose **Loans → Mark as lent** (the **Lending** toolbar group has the same *Lend*, *Return* and *Edit loan* buttons). Pick the borrower, keep today's date or type one as `2026-12-16`, and optionally add a due date and a note.
 3. Press **Mark as lent**. The item now shows *Alice Johnson* under **Lent to** and a ↗ *Lent* badge; once the due date passes the badge becomes *Overdue*.
-4. When the item comes back, choose **Loans → Mark as returned** and confirm. **Loans → Loan history** opens the item's **Loans** tab, which lists every past loan with its borrower, dates and return date.
+4. When the item comes back, choose **Loans → Mark as returned** from the item's context menu and confirm. **Loans → Loan history** opens the item's **Loans** tab, which lists every past loan with its borrower, dates and return date.
 5. **Advanced search** now offers *Active loans*, *Overdue loans* and *Borrower*, for example *Borrower* = *Alice Johnson* returns everything she currently holds.
 6. To move your contacts between machines or share them, use **Import vCard…** and **Export vCard…** on the contacts page. Importing a catalog that already stores lending data picks up borrowers, loan dates, due dates and return dates on its own and reports anything it could not read.
 

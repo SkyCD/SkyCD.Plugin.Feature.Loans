@@ -230,6 +230,20 @@ public sealed class LoansPluginGatingTests
         Assert.False(CatalogFeatureExtensionManager.CanExecute(lend, []));
     }
 
+    [Fact]
+    public void ContextMenuContributionsKeepTheLoansSubmenuAndLeaveMainMenuEmpty()
+    {
+        var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
+
+        Assert.Empty(plugin.GetMenuContributions());
+        var contributions = plugin.GetContextMenuContributions().OrderBy(item => item.Order).ToArray();
+        Assert.All(contributions, contribution => Assert.Equal("Loans", contribution.Location));
+        Assert.Equal(
+            ["skycd.loans.lend", "skycd.loans.return", "skycd.loans.edit", "skycd.loans.history",
+                "skycd.loans.contacts"],
+            contributions.Select(contribution => contribution.CommandId));
+    }
+
     private static CblDatabase OpenDatabase(string directory) =>
         new("loans-gating", new DatabaseConfiguration { Directory = directory });
 

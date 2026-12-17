@@ -340,7 +340,10 @@ public sealed class LoansPlugin :
     }
 
     /// <inheritdoc />
-    public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+    public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
+
+    /// <inheritdoc />
+    public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
     [
         new(LendCommandId, getText(LoansKeys.MarkLent), "Loans", 10),
         new(ReturnCommandId, getText(LoansKeys.MarkReturned), "Loans", 20),
