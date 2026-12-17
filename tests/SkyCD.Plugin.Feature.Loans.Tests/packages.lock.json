@@ -489,7 +489,7 @@
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
         "resolved": "1.2.1",
-        "contentHash": "do7C7bNQrnywznex/dx2C5+oCV0CzM/oPw4CKbl0c3+bCt7zV3SpZJQDfI9Lb3PDkAGaDGbbBSiLcG3yoczUJQ==",
+        "contentHash": "j72Kcp4feWEM6m7Ain6Cvpn62+7mOoJnomx7uZGIHCVejZOg4oIci0gAjDKSysFhm+3RshbG0NDwr2XA5frjiw==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }
@@ -497,7 +497,7 @@
       "SkyCD.IO.OpticalDrives": {
         "type": "Transitive",
         "resolved": "1.0.0",
-        "contentHash": "9hki507q1hFvGSUCyldCKWs6wY86ejmb5C0lm4WDDrNm8EMq5SjZWjNpOW/eKjWuKFmpy01KvyDoCmjT6bo8CA=="
+        "contentHash": "1BVV4li6oghl0noY8/jGSuvrh6Tft08n0mycUaTgGEOI4p7yomVNOc3G4D3r2I0+FFIeQKZK7ath6otufCUEPg=="
       },
       "SkyCD.Logging": {
         "type": "Transitive",
@@ -522,12 +522,12 @@
       "SkyCD.Resource.Icons.Lobe": {
         "type": "Transitive",
         "resolved": "6.21.0",
-        "contentHash": "pm6ZCu1sBCo86G/BkxygdN7ZbmJatimVGi3lFdXVFx26o0XyJVr4N8MCaSsqwaeX8v4kDwhoh2ig0o588bAYIQ=="
+        "contentHash": "kSmfXXndfpWSGTISvsAp9qP0Y8Fm0v2+UiL97Gi4L6R+NOLbKFfQVMGH/aXkVe34RAD8fN7WsYePppDT93BtWg=="
       },
       "SkyCD.Testing": {
         "type": "Transitive",
-        "resolved": "3.0.0-alpha.4",
-        "contentHash": "B70Tc1VI6api49GCzkJ47MgzDAh/OyBk1tdl6lc3+uYjt1Y4fXLXoTKwhzFRAbnRRD9/PmGxEOEhEQkHUDevgA==",
+        "resolved": "3.0.0-alpha.5",
+        "contentHash": "K1lb94jzbCpgxL/WOWlgx0CvQGGkgKGLB+sJm8Dg92B21bKn3vZM9IMPOvoQpOrkfY3E+kLJj4wovsq84vnx1Q==",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.45, 4.0.0)"
         }
@@ -587,7 +587,7 @@
       "SkyCD.UI.Sounds": {
         "type": "Transitive",
         "resolved": "0.1.0",
-        "contentHash": "2e57gX/A9b288FMS8H+cCkqUMX1GBWDC/TYYF32/YBPVNBXPQAR0TwbQBwBJSlowBxS8EcjRVfZLsbTjg9n9GA=="
+        "contentHash": "yrbBU/0LRau3gKbDGqSBTOa6vvyWwj0TaV4+ztPCc2F38iiDix6jQQpSHpKF/ciMgh+n6tNYaMau0ab+u9U+IA=="
       },
       "SmartFormat": {
         "type": "Transitive",
@@ -859,7 +859,7 @@
         "type": "Project",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.86, 3.0.0-alpha.86]",
-          "SkyCD.Testing": "[3.0.0-alpha.4, 3.0.0-alpha.4]"
+          "SkyCD.Testing": "[3.0.0-alpha.5, 3.0.0-alpha.5]"
         }
       },
       "skycd.ui": {
