@@ -34,17 +34,14 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
 
     public ObservableCollection<ContactListItem> Contacts { get; } = [];
 
+    public ObservableCollection<ContactMethodRowViewModel> ContactMethods { get; } = [];
+
     public ObservableCollection<ContactLentItem> LentItems { get; } = [];
 
     [ObservableProperty] private ContactListItem? selectedContact;
     [ObservableProperty] private string contactName = string.Empty;
     [ObservableProperty] private string contactDisplayName = string.Empty;
     [ObservableProperty] private string contactComments = string.Empty;
-    [ObservableProperty] private string contactPhone = string.Empty;
-    [ObservableProperty] private string contactFax = string.Empty;
-    [ObservableProperty] private string contactEmail = string.Empty;
-    [ObservableProperty] private string contactWebPage = string.Empty;
-    [ObservableProperty] private string contactMessenger = string.Empty;
     [ObservableProperty] private string contactAddress = string.Empty;
     [ObservableProperty] private string contactCompany = string.Empty;
     [ObservableProperty] private string contactPosition = string.Empty;
@@ -82,6 +79,13 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
     }
 
     partial void OnSelectedContactChanged(ContactListItem? value) => LoadContact();
+
+    [RelayCommand]
+    private void AddContactMethod() =>
+        AddContactMethod(new BorrowerContactMethod(BorrowerContactMethod.Phone, string.Empty));
+
+    private void AddContactMethod(BorrowerContactMethod method) =>
+        ContactMethods.Add(new ContactMethodRowViewModel(method, row => ContactMethods.Remove(row)));
 
     [RelayCommand]
     private void AddContact()
@@ -266,11 +270,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         contact.Name = ContactName;
         contact.DisplayName = ContactDisplayName;
         contact.Comments = ContactComments;
-        contact.Phone = ContactPhone;
-        contact.Fax = ContactFax;
-        contact.Email = ContactEmail;
-        contact.WebPage = ContactWebPage;
-        contact.Messenger = ContactMessenger;
+        contact.SetContactMethods(ContactMethods.Select(row => row.ToContactMethod()));
         contact.Address = ContactAddress;
         contact.Company = ContactCompany;
         contact.Position = ContactPosition;
@@ -281,6 +281,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         ContactNameValidationMessage = null;
         Error = string.Empty;
         LentItems.Clear();
+        ContactMethods.Clear();
         var isDraft = draft is { } && draft.Id == SelectedContact?.Id;
         var contact = isDraft ? draft : SelectedContact is { } selected ? service.GetContact(selected.Id) : null;
         if (contact is null)
@@ -288,11 +289,6 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
             ContactName = string.Empty;
             ContactDisplayName = string.Empty;
             ContactComments = string.Empty;
-            ContactPhone = string.Empty;
-            ContactFax = string.Empty;
-            ContactEmail = string.Empty;
-            ContactWebPage = string.Empty;
-            ContactMessenger = string.Empty;
             ContactAddress = string.Empty;
             ContactCompany = string.Empty;
             ContactPosition = string.Empty;
@@ -303,11 +299,11 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         ContactName = contact.Name;
         ContactDisplayName = contact.DisplayName;
         ContactComments = contact.Comments;
-        ContactPhone = contact.Phone;
-        ContactFax = contact.Fax;
-        ContactEmail = contact.Email;
-        ContactWebPage = contact.WebPage;
-        ContactMessenger = contact.Messenger;
+        foreach (var method in contact.GetContactMethods())
+        {
+            AddContactMethod(method);
+        }
+
         ContactAddress = contact.Address;
         ContactCompany = contact.Company;
         ContactPosition = contact.Position;

@@ -189,7 +189,14 @@ public sealed class CatalogLoanIntegrationTests
 
             reopened.AddContactCommand.Execute(null);
             reopened.ContactName = " Alice ";
-            reopened.ContactEmail = " alice@example.com ";
+            reopened.ContactMethods.Add(new ContactMethodRowViewModel(
+                new BorrowerContactMethod(BorrowerContactMethod.Email, " alice@example.com "), _ => { }));
+            reopened.AddContactMethodCommand.Execute(null);
+            reopened.ContactMethods[1].Type = "Signal";
+            reopened.ContactMethods[1].Value = "@alice";
+            reopened.AddContactMethodCommand.Execute(null);
+            reopened.ContactMethods[2].Type = "Signal";
+            reopened.ContactMethods[2].Value = "@alice.work";
             reopened.SaveContactCommand.Execute(null);
 
             Assert.Empty(reopened.Error);
@@ -203,7 +210,15 @@ public sealed class CatalogLoanIntegrationTests
 
         using var reopenedDatabase = OpenDatabase(workspace.Root);
         var reopenedService = LoansTestHost.OpenService(OpenCatalog(reopenedDatabase));
-        Assert.Equal(savedId, Assert.Single(reopenedService.GetContacts()).Id);
+        var persisted = Assert.Single(reopenedService.GetContacts());
+        Assert.Equal(savedId, persisted.Id);
+        Assert.Equal(new[]
+        {
+            new BorrowerContactMethod(BorrowerContactMethod.Email, "alice@example.com"),
+            new BorrowerContactMethod("Signal", "@alice"),
+            new BorrowerContactMethod("Signal", "@alice.work")
+        }, persisted.ContactMethods);
+        Assert.Equal(persisted.ContactMethods, Assert.Single(VCardCodec.Parse(reopenedService.ExportContacts())).ContactMethods);
     }
 
     [Fact]

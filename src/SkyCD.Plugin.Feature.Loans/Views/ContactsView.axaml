@@ -1,8 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
         xmlns:converters="using:Avalonia.Data.Converters"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
+        xmlns:input="using:SkyCD.UI.Controls.Inputs"
+        xmlns:sg="clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI.Components"
         xmlns:loans="clr-namespace:SkyCD.Plugin.Feature.Loans.Models"
         xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.Loans.Views"
         x:Class="SkyCD.Plugin.Feature.Loans.Views.ContactsView"
@@ -11,102 +12,191 @@
         <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource SkySpaceSm}" Margin="{DynamicResource SkyGapTopMd}">
             <TextBlock Text="{Binding StatusText}" IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource SkyErrorForeground}" TextWrapping="Wrap" />
-            <WrapPanel ItemSpacing="{DynamicResource SkySpaceSm}" LineSpacing="{DynamicResource SkySpaceSm}">
-                <Button Content="{i18n:Translate {x:Static loans:LoansKeys.NewContact}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                        Command="{Binding AddContactCommand}" />
-                <Button Content="{i18n:Translate {x:Static loans:LoansKeys.DeleteContact}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                        Command="{Binding DeleteContactCommand}" />
-                <Button Content="{i18n:Translate {x:Static loans:LoansKeys.SaveContact}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                        Command="{Binding SaveContactCommand}" />
-                <Button Content="{i18n:Translate {x:Static loans:LoansKeys.ImportContacts}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                        Click="ImportClicked" />
-                <Button Content="{i18n:Translate {x:Static loans:LoansKeys.ExportContacts}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                        Click="ExportClicked" />
-            </WrapPanel>
         </StackPanel>
 
-        <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
+        <Grid ColumnSpacing="{DynamicResource SkySpaceLg}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="{StaticResource SkyContactsLabelWidth}" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <ListBox x:Name="PART_ContactList"
-                     ItemsSource="{Binding Contacts}"
-                     SelectedItem="{Binding SelectedContact, Mode=TwoWay}"
-                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.Contacts}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                <ListBox.Styles>
-                    <Style Selector="ListBoxItem">
-                        <Setter Property="AutomationProperties.Name"
-                                Value="{ReflectionBinding Content.Name, RelativeSource={RelativeSource Self}}" />
-                    </Style>
-                </ListBox.Styles>
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="loans:ContactListItem">
-                        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding DisplayLabel}" TextTrimming="CharacterEllipsis"
-                                       FontSize="{DynamicResource SkyFontCaption}" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
+                <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                    <TextBlock Classes="h1" Text="{i18n:Translate {x:Static loans:LoansKeys.Contacts}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                    <Button Content="{i18n:Translate {x:Static loans:LoansKeys.NewContact}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                            Command="{Binding AddContactCommand}" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" FontWeight="SemiBold" />
+                </StackPanel>
+                <ListBox Grid.Row="1" x:Name="PART_ContactList"
+                         ItemsSource="{Binding Contacts}"
+                         SelectedItem="{Binding SelectedContact, Mode=TwoWay}"
+                         AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.Contacts}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="AutomationProperties.Name"
+                                    Value="{ReflectionBinding Content.Name, RelativeSource={RelativeSource Self}}" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="loans:ContactListItem">
+                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding DisplayLabel}" TextTrimming="CharacterEllipsis"
+                                           Classes="caption" IsVisible="{Binding HasDistinctDisplayLabel}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <WrapPanel Grid.Row="2" ItemSpacing="{DynamicResource SkySpaceXs}" LineSpacing="{DynamicResource SkySpaceXs}">
+                    <Button Content="{i18n:Translate {x:Static loans:LoansKeys.ImportContacts}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                            Click="ImportClicked" />
+                    <Button Content="{i18n:Translate {x:Static loans:LoansKeys.ExportContacts}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                            Click="ExportClicked" />
+                </WrapPanel>
+            </Grid>
 
-            <TabControl Grid.Column="1">
-                <TabItem Header="{i18n:Translate {x:Static loans:LoansKeys.ContactDetails}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                    <ScrollViewer Margin="{DynamicResource SkyInsetSm}">
-                        <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactName}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+            <Border Grid.Column="1" Padding="{DynamicResource SkyInsetLg}"
+                    BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource SkyCornerRadiusLarge}"
+                    IsVisible="{Binding SelectedContact, Converter={x:Static converters:ObjectConverters.IsNull}}">
+                <TextBlock Classes="body" VerticalAlignment="Center" HorizontalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap"
+                           Text="{i18n:Translate {x:Static loans:LoansKeys.ChooseContactHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+            </Border>
+
+            <Grid Grid.Column="1" RowDefinitions="*,Auto" RowSpacing="{DynamicResource SkySpaceSm}"
+                  IsVisible="{Binding SelectedContact, Converter={x:Static converters:ObjectConverters.IsNotNull}}">
+                <TabControl>
+                    <TabItem Header="{i18n:Translate {x:Static loans:LoansKeys.ContactDetails}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+                        <ScrollViewer Margin="{DynamicResource SkyInsetSm}">
+                            <StackPanel Spacing="{DynamicResource SkySpaceLg}">
+                                <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                                    <TextBlock Classes="h2" Text="{i18n:Translate {x:Static loans:LoansKeys.ContactIdentity}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceMd}">
+                                        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactName}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                                                   Tooltip="{Binding ContactNameValidationMessage}"
                                                   State="{Binding $self.Tooltip, Converter={x:Static input:LabeledTextBox.ErrorStateFromTooltip}}"
                                                   Text="{Binding ContactName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                   LostFocus="OnContactNameLostFocus" />
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactDisplayName}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                  Text="{Binding ContactDisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactPhone}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                      Text="{Binding ContactPhone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.ContactFax}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                      Text="{Binding ContactFax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </Grid>
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactEmail}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                  Text="{Binding ContactEmail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactWebPage}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                  Text="{Binding ContactWebPage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactMessenger}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                  Text="{Binding ContactMessenger, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                  Text="{Binding ContactAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                  AcceptsReturn="True" TextWrapping="Wrap" />
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactCompany}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                      Text="{Binding ContactCompany, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.ContactPosition}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                      Text="{Binding ContactPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </Grid>
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactComments}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                                  Text="{Binding ContactComments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                  AcceptsReturn="True" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </ScrollViewer>
-                </TabItem>
-                <TabItem Header="{i18n:Translate {x:Static loans:LoansKeys.ContactLentItems}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                    <Grid Margin="{DynamicResource SkyInsetSm}" RowDefinitions="Auto,*">
-                        <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.NoLentItems}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                                   TextWrapping="Wrap"
-                                   IsVisible="{Binding !HasLentItems}" />
-                        <ListBox Grid.Row="1" Margin="{DynamicResource SkyGapTopSm}"
-                                 ItemsSource="{Binding LentItems}"
-                                 IsVisible="{Binding HasLentItems}"
-                                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactLentItems}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="loans:ContactLentItem">
-                                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Grid>
-                </TabItem>
-            </TabControl>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
+                                            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactDisplayName}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                            <TextBox Text="{Binding ContactDisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactDisplayName}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                                    <TextBlock Classes="h2" Text="{i18n:Translate {x:Static loans:LoansKeys.ContactWork}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactCompany}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                            <TextBox Text="{Binding ContactCompany, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactCompany}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
+                                            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactPosition}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                            <TextBox Text="{Binding ContactPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactPosition}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                                    <TextBlock Classes="h2" Text="{i18n:Translate {x:Static loans:LoansKeys.ContactChannels}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                    <sg:SkyGrid x:Name="ContactMethodsGrid"
+                                                ItemsSource="{Binding ContactMethods}"
+                                                ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactChannels}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+                                        <sg:SkyGrid.Header>
+                                            <Grid UseLayoutRounding="False">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Classes="grid-cell heading">
+                                                    <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactType}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                                </Border>
+                                                <Border Grid.Column="1" Classes="grid-cell heading">
+                                                    <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactValue}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                                </Border>
+                                                <Border Grid.Column="2" Classes="grid-cell last heading" />
+                                            </Grid>
+                                        </sg:SkyGrid.Header>
+                                        <sg:SkyGrid.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ContactMethodRowViewModel">
+                                                <Grid UseLayoutRounding="False">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Classes="grid-cell editor">
+                                                        <ComboBox Classes="grid-editor" IsEditable="True" ItemsSource="{Binding TypeOptions}"
+                                                                  Text="{Binding Type, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                  HorizontalAlignment="Stretch"
+                                                                  AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactMethodType}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                                    </Border>
+                                                    <Border Grid.Column="1" Classes="grid-cell editor">
+                                                        <TextBox Classes="grid-editor"
+                                                                 Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactMethodValue}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                                    </Border>
+                                                    <Border Grid.Column="2" Classes="grid-cell last editor">
+                                                        <Button Classes="grid-editor" Content="×" Command="{Binding RemoveCommand}"
+                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                                VerticalAlignment="Stretch"
+                                                                AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.RemoveContactMethod}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                                ToolTip.Tip="{i18n:Translate {x:Static loans:LoansKeys.RemoveContactMethod}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                                    </Border>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </sg:SkyGrid.ItemTemplate>
+                                    </sg:SkyGrid>
+                                    <Button Content="{i18n:Translate {x:Static loans:LoansKeys.AddContactMethod}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                            Command="{Binding AddContactMethodCommand}" />
+                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                        <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                        <TextBox Text="{Binding ContactAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                 AcceptsReturn="True" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                    <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactComments}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                                    <TextBox Text="{Binding ContactComments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactComments}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                             AcceptsReturn="True" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="{i18n:Translate {x:Static loans:LoansKeys.ContactLentItems}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+                        <Grid Margin="{DynamicResource SkyInsetSm}" RowDefinitions="Auto,*">
+                            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.NoLentItems}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                       TextWrapping="Wrap"
+                                       IsVisible="{Binding !HasLentItems}" />
+                            <ListBox Grid.Row="1" Margin="{DynamicResource SkyGapTopSm}"
+                                     ItemsSource="{Binding LentItems}"
+                                     IsVisible="{Binding HasLentItems}"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactLentItems}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="loans:ContactLentItem">
+                                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+                <WrapPanel Grid.Row="1" HorizontalAlignment="Right"
+                           ItemSpacing="{DynamicResource SkySpaceSm}" LineSpacing="{DynamicResource SkySpaceSm}">
+                    <Button Content="{i18n:Translate {x:Static loans:LoansKeys.DeleteContact}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                            Command="{Binding DeleteContactCommand}" />
+                    <Button Content="{i18n:Translate {x:Static loans:LoansKeys.SaveContact}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                            Command="{Binding SaveContactCommand}" FontWeight="SemiBold" />
+                </WrapPanel>
+            </Grid>
         </Grid>
     </DockPanel>
 </UserControl>
