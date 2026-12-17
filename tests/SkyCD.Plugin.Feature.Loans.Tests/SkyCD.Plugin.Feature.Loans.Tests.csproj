@@ -15,7 +15,7 @@
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj"/>
-        <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.0]" />
+        <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.1]" />
         <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.Documents\SkyCD.Documents.csproj"/>
         <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.Presentation\SkyCD.Presentation.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Feature.Loans\SkyCD.Plugin.Feature.Loans.csproj"/>

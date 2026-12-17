@@ -27,8 +27,11 @@ public sealed class CatalogLoanService
         borrowers = new(storage.OpenCollection("borrowers"));
     }
 
-    private IEnumerable<LoanDocument> ReadAllLoans() =>
-        catalog.QueryDocuments().AsEnumerable().SelectMany(ReadHistory);
+    private IEnumerable<LoanDocument> ReadAllLoans()
+    {
+        using var repository = catalog.GetCatalogRepository();
+        return repository.QueryDocuments().AsEnumerable().SelectMany(ReadHistory).ToArray();
+    }
 
     internal static List<LoanDocument> ReadHistory(CatalogRecord entry)
     {
@@ -63,7 +66,8 @@ public sealed class CatalogLoanService
 
     private async Task<List<LoanDocument>> LoadHistoryAsync(string entryId, CancellationToken cancellationToken = default)
     {
-        var entry = await catalog.GetDocumentAsync(entryId, cancellationToken) ?? throw new LoanEditException();
+        using var repository = catalog.GetCatalogRepository();
+        var entry = await repository.GetDocumentAsync(entryId, cancellationToken) ?? throw new LoanEditException();
         return ReadHistory(entry);
     }
 
@@ -74,7 +78,8 @@ public sealed class CatalogLoanService
             loan => new LoanDetails(loan.Note, borrowers.Get(loan.BorrowerId)?.Name ?? loan.BorrowerName),
             StringComparer.Ordinal);
         var value = JsonSerializer.SerializeToElement(new LoanHistory(history, details), JsonSerializerOptions.Web);
-        var updated = await catalog.QueryDocuments().Where(entry => entry.Id == entryId)
+        using var repository = catalog.GetCatalogRepository();
+        var updated = await repository.QueryDocuments().Where(entry => entry.Id == entryId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Properties[HistoryProperty], value),
                 cancellationToken);
         if (updated != 1)
@@ -98,7 +103,11 @@ public sealed class CatalogLoanService
     public bool IsContactInUse(string contactId) => ReadAllLoans()
         .Any(loan => string.Equals(loan.BorrowerId, contactId, StringComparison.Ordinal));
 
-    public string GetEntryName(string entryId) => catalog.QueryDocuments().Where(entry => entry.Id == entryId).Take(1).Select(entry => entry.Name).AsEnumerable().FirstOrDefault() ?? entryId;
+    public string GetEntryName(string entryId)
+    {
+        using var repository = catalog.GetCatalogRepository();
+        return repository.QueryDocuments().Where(entry => entry.Id == entryId).Take(1).Select(entry => entry.Name).AsEnumerable().FirstOrDefault() ?? entryId;
+    }
 
     public IReadOnlyList<LoanDocument> GetActiveLoansForContact(string contactId) => ReadAllLoans()
         .Where(loan => loan.IsActive && string.Equals(loan.BorrowerId, contactId, StringComparison.Ordinal))
@@ -198,13 +207,17 @@ public sealed class CatalogLoanService
 
     internal string ExportContacts() => VCardCodec.Write(GetBorrowers());
 
-    public IReadOnlyList<LoanDocument> GetHistory(string entryId) => catalog.QueryDocuments()
-        .Where(entry => entry.Id == entryId).Take(1).AsEnumerable()
-        .SelectMany(ReadHistory)
-        .OrderByDescending(loan => loan.IsActive)
-        .ThenByDescending(loan => loan.LoanDate, StringComparer.Ordinal)
-        .ThenBy(loan => loan.Id, StringComparer.Ordinal)
-        .ToArray();
+    public IReadOnlyList<LoanDocument> GetHistory(string entryId)
+    {
+        using var repository = catalog.GetCatalogRepository();
+        return repository.QueryDocuments()
+            .Where(entry => entry.Id == entryId).Take(1).AsEnumerable()
+            .SelectMany(ReadHistory)
+            .OrderByDescending(loan => loan.IsActive)
+            .ThenByDescending(loan => loan.LoanDate, StringComparer.Ordinal)
+            .ThenBy(loan => loan.Id, StringComparer.Ordinal)
+            .ToArray();
+    }
 
     public IReadOnlyDictionary<string, (string Borrower, bool Overdue)> GetActiveLoans(DateOnly today)
     {

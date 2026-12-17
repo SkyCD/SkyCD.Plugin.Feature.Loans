@@ -35,9 +35,12 @@ internal static class LoansTestHost
     private static IPluginDatabaseService CreateStorage(CatalogDocumentRepository repository) =>
         new AppPluginStorageApi(repository.Collection.Database, LoansPlugin.PluginId);
 
-    private sealed class TestCatalog(OpenCatalogState state) : ICatalogService
+    private sealed class TestCatalog(OpenCatalogState state) : ICatalogService, ICatalogRepository
     {
-        public string? OpenedCatalogPath => state.Path;
+        public string Id => "loan-test";
+        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
+        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public void Dispose() { }
 
         public IQueryable<CatalogRecord> QueryDocuments() =>
             new TestQuery((state.Repository?.GetAll() ?? []).Select(Project).AsQueryable(), state.Repository!);
