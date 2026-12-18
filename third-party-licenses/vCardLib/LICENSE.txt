@@ -1,19 +1,3 @@
-SkyCD.Text.Encodings
-Copyright (c) 2004, MekDrop
-Source: https://github.com/SkyCD/SkyCD.Text.Encodings
-This package is distributed under BSD-2-Clause. See LICENSE.
-
-UTF.Unknown
-Copyright (c) Julian Verdurmen, Rustam Sayfutdinov, Rudi Pettazzi, Shy Shalom
-Source: https://github.com/CharsetDetector/UTF-unknown
-License: Mozilla Public License 1.1
-https://www.mozilla.org/en-US/MPL/1.1/
-
-SkyCD.Text.Encodings detects the character encoding of legacy catalog reports
-using UTF.Unknown 2.8.0:
-https://www.nuget.org/packages/UTF.Unknown/2.8.0
-
-
 vCardLib
 Source: https://github.com/bolorundurowb/vCardLib
 

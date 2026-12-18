@@ -46,6 +46,14 @@ The plugin adds one page, **Options → Loans → Contacts** (screenshot above).
 - **Import vCard…** and **Export vCard…** sit below the list and read and write `*.vcf` / `*.vcard` files. Import merges into an existing contact when the e-mail matches, or when a single name matches, and reports how many contacts were added and updated. Export writes standard vCard fields for other apps and keeps repeatable contact methods and custom platform names for reimport into SkyCD.
 - Contacts live in the plugin's own SkyCD database, so the same list is available in every catalog.
 
+## License
+
+[BSD-2-Clause](LICENSE). Bundled dependencies retain their own licenses:
+
+- [SkyCD.Text.Encodings](https://github.com/SkyCD/SkyCD.Text.Encodings) (BSD-2-Clause)
+- [UTF.Unknown](third-party-licenses/UTF.Unknown) (MPL-1.1)
+- [vCardLib](third-party-licenses/vCardLib) (MIT)
+
 ## Contributing
 
 - Report bugs and request features through [GitHub Issues](https://github.com/SkyCD/SkyCD.Plugin.Feature.Loans/issues).
@@ -53,4 +61,4 @@ The plugin adds one page, **Options → Loans → Contacts** (screenshot above).
 - Development setup: the current .NET SDK; check out [SkyCD](https://github.com/SkyCD/SkyCD) at `main` under `.host/SkyCD` (or point the MSBuild property `SkyCDHostRoot` at that checkout); restore requires access to the SkyCD GitHub Packages feed.
 - Build and test: `dotnet build SkyCD.slnx -c Release` and `dotnet test SkyCD.slnx -c Release --no-build`.
 
-See [LICENSE](LICENSE) and [NOTICE](NOTICE) for the license and the bundled third-party components.
+See [LICENSE](LICENSE) and [third-party-licenses/](third-party-licenses/) for the license and the bundled third-party components.
