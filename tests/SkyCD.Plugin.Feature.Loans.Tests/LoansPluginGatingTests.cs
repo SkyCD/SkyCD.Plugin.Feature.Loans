@@ -24,7 +24,7 @@ public sealed class LoansPluginGatingTests
     {
         Path = @"C:\catalog\book",
         Size = 42,
-        Properties = new Dictionary<string, object?>
+        Properties = new SkyCD.SDK.Properties.PropertiesCollection
         {
             ["Borrower"] = "Alice",
             ["LoanDate"] = "2024-03-01"
@@ -45,7 +45,7 @@ public sealed class LoansPluginGatingTests
         var entry = useJsonProperties
             ? Entry with
             {
-                Properties = new Dictionary<string, object?>
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
                     ["borrower"] = JsonSerializer.SerializeToElement(" Alice "),
                     ["LOANDATE"] = JsonSerializer.SerializeToElement("2024-03-01"),
@@ -140,7 +140,7 @@ public sealed class LoansPluginGatingTests
             Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [unloanedMedia]));
             Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media, unloanedMedia]));
         });
-        var loanedEntry = Entry with { Properties = repository.Get(Entry.Id)!.Properties };
+        var loanedEntry = Entry with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(repository.Get(Entry.Id)!.Properties) };
         var decoration = Assert.Single(features.GetDecorations([loanedEntry]));
         Assert.Equal("book", decoration.EntryId);
         Assert.False(decoration.Attention);
@@ -200,7 +200,7 @@ public sealed class LoansPluginGatingTests
             ShowNoActiveLoans));
         Assert.Equal(0, noActiveLoansShown);
         Assert.All(loanActions, binding => Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media])));
-        var returnedEntry = Entry with { Properties = repository.Get(Entry.Id)!.Properties };
+        var returnedEntry = Entry with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(repository.Get(Entry.Id)!.Properties) };
         Assert.Empty(features.GetDecorations([returnedEntry]));
         Assert.Null(column.SelectValue(returnedEntry));
 

@@ -41,7 +41,7 @@ public sealed class CatalogLoanIntegrationTests
         };
         var records = entries.Select(entry => new CatalogRecord(entry.Id, entry.Name, CatalogRecordKind.File)
         {
-            Properties = entry.Properties
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(entry.Properties)
         }).ToArray();
         using var workspace = new TestWorkspace();
         using (var database = OpenDatabase(workspace.Root))

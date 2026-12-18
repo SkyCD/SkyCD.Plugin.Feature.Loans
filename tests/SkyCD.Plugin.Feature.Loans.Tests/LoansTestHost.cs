@@ -42,7 +42,7 @@ internal static class LoansTestHost
         public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
 
         private static CatalogRecord Project(SkyCD.Documents.CatalogDocument entry) =>
-            new(entry.Id, entry.Name, CatalogRecordKind.Media) { Properties = entry.Properties };
+            new(entry.Id, entry.Name, CatalogRecordKind.Media) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(entry.Properties) };
 
         private sealed class TestCatalogRepository(OpenCatalogState state) : ICatalogRepository
         {
