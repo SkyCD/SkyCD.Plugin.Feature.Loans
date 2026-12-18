@@ -32,7 +32,8 @@
         <EmbeddedResource Include="Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico" />
         <EmbeddedResource Include="Translations/*.yaml" />
         <InternalsVisibleTo Include="SkyCD.Plugin.Feature.Loans.Tests" />
-        <None Include="../../README.md;../../LICENSE;../../NOTICE" Pack="true" PackagePath="" />
+        <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="" />
+        <None Include="../../third-party-licenses/**" Pack="true" PackagePath="third-party-licenses/" />
     </ItemGroup>
     <Target Name="PackPluginRuntimeFiles">
         <ItemGroup>
