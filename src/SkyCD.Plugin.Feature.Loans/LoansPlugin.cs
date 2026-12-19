@@ -11,14 +11,12 @@ using Avalonia.Controls.ApplicationLifetimes;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Feature.Loans.Exceptions;
-using SkyCD.Plugin.Feature.Loans.Import;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.UI.Localization;
@@ -59,7 +57,6 @@ public sealed class LoansPlugin :
     private const string ReturnCommandId = "skycd.loans.return";
     private const string EditCommandId = "skycd.loans.edit";
     private const string HistoryCommandId = "skycd.loans.history";
-    private const string ImportLoansCommandId = "skycd.loans.importLegacy";
     private const string ContactsCommandId = "skycd.loans.contacts";
     private const string ContactsPageId = "contacts";
     private const string DetailsTabKey = "skycd.loans.details";
@@ -342,11 +339,7 @@ public sealed class LoansPlugin :
     }
 
     /// <inheritdoc />
-    public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
-        [new(ImportLoansCommandId, getText(LoansKeys.ImportLegacyLoans), "Tools", 40)
-        {
-            CanExecute = context => catalog is not null && storage is not null && context.HasCatalogEntries
-        }];
+    public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
 
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
@@ -362,18 +355,6 @@ public sealed class LoansPlugin :
     public async Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
         CancellationToken cancellationToken = default)
     {
-        if (commandId == ImportLoansCommandId && catalog is not null)
-        {
-            using var active = catalog.Active;
-            var warnings = await ImportLegacyLoansAsync(await active.Items.GetAll(cancellationToken).ToArrayAsync(cancellationToken), cancellationToken);
-            if (warnings.Count > 0)
-            {
-                await CatalogQuestionDialog.AskAsync(getText(LoansKeys.ImportLegacyLoans), string.Join(Environment.NewLine, warnings),
-                    SkyCD.UI.Dialogs.QuestionButtons.Ok, icon: QuestionIcon.Information);
-            }
-            return;
-        }
-
         if (commandId == ContactsCommandId)
         {
             await configuration.OpenPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
@@ -387,19 +368,6 @@ public sealed class LoansPlugin :
 
         await ExecuteEntryCommandAsync(commandId,
             new CatalogItem(entryId, string.Empty, CatalogItemKind.File), cancellationToken).ConfigureAwait(false);
-    }
-
-    internal async Task<IReadOnlyList<string>> ImportLegacyLoansAsync(IReadOnlyList<CatalogItem> entries,
-        CancellationToken cancellationToken = default)
-    {
-        if (Service() is not { } service || entries.Count == 0)
-        {
-            return [];
-        }
-
-        var warnings = await new ImportedLoanMapper(service).ImportAsync(entries, cancellationToken);
-        Invalidate();
-        return warnings;
     }
 
     private static readonly EmbeddedTranslationCatalog Catalogs =

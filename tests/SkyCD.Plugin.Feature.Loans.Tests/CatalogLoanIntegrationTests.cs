@@ -1,5 +1,4 @@
 using System;
-using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -22,68 +21,6 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class CatalogLoanIntegrationTests
 {
-    [Fact]
-    public async Task SourceFixturesPreserveDatePrecisionHistoryAndProvenanceAcrossReopen()
-    {
-        var entries = new[]
-        {
-            Document("gcstar", "The Matrix",
-                ("Borrower", "Alice"),
-                ("LendDate", "2024-03-01"),
-                ("Borrowings", "Alice | 2024-03-01 |  | Bob | 2023-01-05 | 2023-01-20 |")),
-            Document("tellico", "Tellico item",
-                ("Borrower", "Alice"),
-                ("LoanDate", "2024-01-05"),
-                ("DueDate", "2024-02-05"),
-                ("LoanUid", "u1")),
-            Document("unmapped", "Undated item",
-                ("DueDate", "invalid"),
-                ("LoanUid", "orphan"))
-        };
-        var records = entries.Select(entry => new CatalogItem(entry.Id, entry.Name, CatalogItemKind.File)
-        {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(entry.Properties)
-        }).ToArray();
-        using var workspace = new TestWorkspace();
-        using (var database = OpenDatabase(workspace.Root))
-        {
-            var catalog = OpenCatalog(database);
-            foreach (var entry in entries)
-            {
-                catalog.Save(entry.Id, entry);
-            }
-
-            var service = LoansTestHost.OpenService(catalog);
-            var mapper = new ImportedLoanMapper(service);
-            var warning = Assert.Single(await mapper.ImportAsync(records));
-            Assert.Contains("DueDate", warning);
-            Assert.Contains("LoanUid", warning);
-            await mapper.ImportAsync(records);
-            Assert.Equal(2, service.GetHistory("gcstar").Count);
-            Assert.Single(service.GetHistory("tellico"));
-
-            var editor = new LoanDialogViewModel(service, "tellico", () => { });
-            await editor.MarkReturnedCommand.ExecuteAsync(null);
-            Assert.Empty(editor.Error);
-            await mapper.ImportAsync(records);
-        }
-
-        using var reopened = OpenDatabase(workspace.Root);
-        var repository = OpenCatalog(reopened);
-        var lending = LoansTestHost.OpenService(repository);
-        var gcstar = lending.GetHistory("gcstar");
-        Assert.Contains(gcstar, loan => loan.IsActive && loan.LoanDate == "2024-03-01");
-        Assert.Contains(gcstar, loan => !loan.IsActive && loan.ReturnDate == "2023-01-20");
-        var tellico = Assert.Single(lending.GetHistory("tellico"));
-        Assert.Equal("2024-01-05", tellico.LoanDate);
-        Assert.Equal("2024-02-05", tellico.DueDate);
-        Assert.Equal("u1", tellico.SourceId);
-        Assert.False(tellico.IsActive);
-        Assert.Equal("u1", repository.Get("tellico")!.Properties["LoanUid"]);
-        Assert.Equal(2, lending.GetBorrowers().Count);
-        Assert.Empty(lending.GetHistory("unmapped"));
-    }
-
     [Fact]
     public async Task ReturnCommandRequiresAnActiveLoanAndHistoryEmptinessIsExposed()
     {

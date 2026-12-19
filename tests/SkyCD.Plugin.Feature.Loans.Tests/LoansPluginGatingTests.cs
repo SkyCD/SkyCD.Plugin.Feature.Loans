@@ -3,7 +3,6 @@ using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using SkyCD.Documents;
@@ -31,38 +30,6 @@ public sealed class LoansPluginGatingTests
             ["LoanDate"] = "2024-03-01"
         }
     };
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ImportLegacyLoans_ReportsImportedLoansAndBorrowers(bool useJsonProperties)
-    {
-        using var workspace = new TestWorkspace();
-        using var database = OpenDatabase(workspace.Root);
-        var repository = OpenCatalog(database);
-        repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
-        var plugin = LoansTestHost.CreatePlugin(CreateProvider(repository));
-
-        var entry = useJsonProperties
-            ? Entry with
-            {
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection
-                {
-                    ["borrower"] = JsonSerializer.SerializeToElement(" Alice "),
-                    ["LOANDATE"] = JsonSerializer.SerializeToElement("2024-03-01"),
-                    ["LoanUid"] = JsonSerializer.SerializeToElement(42)
-                }
-            }
-            : Entry;
-        var warnings = await plugin.ImportLegacyLoansAsync([entry]);
-        Assert.Empty(warnings);
-        var service = LoansTestHost.OpenService(repository);
-        var loan = Assert.Single(service.GetHistory("book"));
-        Assert.Equal("2024-03-01", loan.LoanDate);
-        Assert.Equal(useJsonProperties ? "42" : null, loan.SourceId);
-
-        Assert.Equal("Alice", Assert.Single(service.GetBorrowers()).Name);
-    }
 
     [Fact]
     public async Task DisabledPluginLeavesImportedPropertiesPlainAndContributesNoSurfaces()
@@ -121,9 +88,9 @@ public sealed class LoansPluginGatingTests
         Assert.True(CatalogFeatureExtensionManager.CanExecute(lend, [media]));
         Assert.All(loanActions, binding => Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media])));
 
-        var warnings = await plugin
-            .ImportLegacyLoansAsync([Entry]);
-        Assert.Empty(warnings);
+        var seedService = LoansTestHost.OpenService(repository);
+        var borrower = seedService.CreateContact("Alice");
+        await seedService.LendAsync(Entry.Id, borrower.Id, new DateOnly(2024, 3, 1), null, null);
 
         Assert.All(loanActions, binding =>
         {
@@ -222,13 +189,11 @@ public sealed class LoansPluginGatingTests
     }
 
     [Fact]
-    public void ContextMenuContributionsKeepTheLoansSubmenuAndExposeLegacyImport()
+    public void ContextMenuContributionsKeepTheLoansSubmenuAndLeaveMainMenuEmpty()
     {
         var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
 
-        var import = Assert.Single(plugin.GetMenuContributions());
-        Assert.Equal("skycd.loans.importLegacy", import.CommandId);
-        Assert.Equal("Tools", import.Location);
+        Assert.Empty(plugin.GetMenuContributions());
         var contributions = plugin.GetContextMenuContributions().OrderBy(item => item.Order).ToArray();
         Assert.All(contributions, contribution => Assert.Equal("Loans", contribution.Location));
         Assert.Equal(

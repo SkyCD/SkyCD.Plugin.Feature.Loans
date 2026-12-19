@@ -24,8 +24,6 @@ public sealed class LoanDocument
     [JsonIgnore]
     public string? BorrowerName { get; set; }
 
-    public string? SourceId { get; init; }
-
     public bool IsActive => ReturnDate is null;
 
     public bool IsOverdue(DateOnly today) =>

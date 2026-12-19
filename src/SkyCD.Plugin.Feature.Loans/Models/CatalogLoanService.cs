@@ -271,8 +271,7 @@ public sealed class CatalogLoanService
             BorrowerId = borrowerId,
             LoanDate = FormatDate(date),
             DueDate = due is { } dueDate ? FormatDate(dueDate) : null,
-            Note = note?.Trim(),
-            SourceId = loan.SourceId
+            Note = note?.Trim()
         };
         await SaveHistoryAsync(entryId, history);
     }
@@ -292,39 +291,6 @@ public sealed class CatalogLoanService
 
     private static LoanDocument FindActiveLoan(IEnumerable<LoanDocument> history, string loanId) =>
         history.FirstOrDefault(loan => loan.Id == loanId && loan.IsActive) ?? throw new LoanEditException();
-
-    internal async Task AddImportedLoanAsync(LoanDocument loan)
-    {
-        var history = await LoadHistoryAsync(loan.EntryId);
-        if (!history.Any(existing => existing.Id == loan.Id))
-        {
-            history.Add(loan);
-            await SaveHistoryAsync(loan.EntryId, history);
-        }
-    }
-
-    internal BorrowerDocument FindOrCreateBorrower(string name)
-    {
-        var trimmed = name.Trim();
-        if (trimmed.Length == 0)
-        {
-            throw new LoanEditException();
-        }
-
-        lock (contactsGate)
-        {
-            var existing = GetBorrowers().FirstOrDefault(contact =>
-                string.Equals(contact.Name, trimmed, StringComparison.OrdinalIgnoreCase));
-            if (existing is not null)
-            {
-                return existing;
-            }
-
-            var contact = new BorrowerDocument { Id = Guid.NewGuid().ToString("N"), Name = trimmed };
-            borrowers.Save(contact.Id, contact);
-            return contact;
-        }
-    }
 
     private static string FormatDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
