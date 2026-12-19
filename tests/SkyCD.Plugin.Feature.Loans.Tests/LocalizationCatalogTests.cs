@@ -15,7 +15,7 @@ public sealed class LocalizationCatalogTests
     [Fact]
     public void SupportedCulturesAreEnglishAndLithuanian()
     {
-        Assert.Equivalent(new[] { "en", "lt" }, RegisteredCatalog().GetSupportedCultures());
+        Assert.Equivalent(new[] { "en", "lt" }, RegisteredCatalog().SupportedCultures);
     }
 
     [Fact]

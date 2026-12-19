@@ -146,7 +146,7 @@ public sealed class LoansPlugin :
             .FirstOrDefault();
 
     /// <inheritdoc />
-    public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() =>
+    public IReadOnlyList<DetailsColumnContribution> DetailsColumns =>
     [
         new(
             "skycd.loans.lentTo",
@@ -156,30 +156,33 @@ public sealed class LoansPlugin :
     ];
 
     /// <inheritdoc />
-    public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields()
+    public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields
     {
-        string? Borrower(CatalogItem entry) =>
-            GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
-        return
-        [
-            new(
-                "skycd.loans.active",
-                getText(LoansKeys.ActiveLoans),
-                entry => GetActiveLoan(entry) is not null),
-            new(
-                "skycd.loans.overdue",
-                getText(LoansKeys.OverdueLoans),
-                entry => GetActiveLoan(entry)?.IsOverdue(DateOnly.FromDateTime(DateTime.Today)) == true),
-            new(
-                "skycd.loans.borrower",
-                getText(LoansKeys.Borrower),
-                entry => Borrower(entry) is not null,
-                entry => Borrower(entry))
-        ];
+        get
+        {
+            string? Borrower(CatalogItem entry) =>
+                GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
+            return
+            [
+                new(
+                    "skycd.loans.active",
+                    getText(LoansKeys.ActiveLoans),
+                    entry => GetActiveLoan(entry) is not null),
+                new(
+                    "skycd.loans.overdue",
+                    getText(LoansKeys.OverdueLoans),
+                    entry => GetActiveLoan(entry)?.IsOverdue(DateOnly.FromDateTime(DateTime.Today)) == true),
+                new(
+                    "skycd.loans.borrower",
+                    getText(LoansKeys.Borrower),
+                    entry => Borrower(entry) is not null,
+                    entry => Borrower(entry))
+            ];
+        }
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<EntryCommandContribution> GetEntryCommands() =>
+    public IReadOnlyList<EntryCommandContribution> EntryCommands =>
     [
         new(LendCommandId, getText(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
         new(ReturnCommandId, getText(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
@@ -187,7 +190,7 @@ public sealed class LoansPlugin :
         new(HistoryCommandId, getText(LoansKeys.LoanHistory), 53)
     ];
 
-    public IReadOnlyList<ToolbarContribution> GetToolbars() =>
+    public IReadOnlyList<ToolbarContribution> Toolbars =>
     [
         new("skycd.loans.lending", getText(LoansKeys.Lending), 50,
         [
@@ -339,10 +342,10 @@ public sealed class LoansPlugin :
     }
 
     /// <inheritdoc />
-    public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
+    public IReadOnlyCollection<MenuContribution> MenuContributions => [];
 
     /// <inheritdoc />
-    public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
+    public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
     [
         new(LendCommandId, getText(LoansKeys.MarkLent), "Loans", 10),
         new(ReturnCommandId, getText(LoansKeys.MarkReturned), "Loans", 20),
