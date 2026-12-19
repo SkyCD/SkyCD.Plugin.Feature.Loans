@@ -5,7 +5,6 @@ window:
     edit_lending: "Edit lending info"
     confirm_return: "Mark the selected loans as returned?"
     no_active_loans_to_return: "The selected items have no active loans to return."
-    import_legacy_loans: "Import legacy loans…"
     manage_borrowers: "Manage borrowers…"
     date_format_hint: "Date format: YYYY-MM-DD"
     mark_lent: "Mark as lent"

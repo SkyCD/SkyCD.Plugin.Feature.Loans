@@ -76,7 +76,6 @@ public static class LoansKeys
     public const string NoActiveLoansToReturn = "window.general.no_active_loans_to_return";
     public const string MarkLent = "window.general.mark_lent";
     public const string MarkReturned = "window.general.mark_returned";
-    public const string ImportLegacyLoans = "window.general.import_legacy_loans";
     public const string LoanHistory = "dialog.loan.history";
     public const string NoLoanHistory = "window.general.no_loan_history";
     public const string LoanChangesSave = "dialog.loan.changes_save";
