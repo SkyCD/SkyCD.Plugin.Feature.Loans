@@ -5,6 +5,7 @@ window:
     edit_lending: "Redaguoti skolinimo informaciją"
     confirm_return: "Pažymėti pasirinktas paskolas kaip grąžintas?"
     no_active_loans_to_return: "Pasirinkti elementai neturi aktyvių paskolų, kurias būtų galima grąžinti."
+    import_legacy_loans: "Importuoti senus skolinimo duomenis…"
     manage_borrowers: "Tvarkyti skolininkus…"
     date_format_hint: "Datos formatas: YYYY-MM-DD"
     mark_lent: "Pažymėti kaip paskolintą"

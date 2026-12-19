@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -20,7 +21,7 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class LoansPluginGatingTests
 {
-    private static readonly CatalogRecord Entry = new("book", "Book", CatalogRecordKind.File)
+    private static readonly CatalogItem Entry = new("book", "Book", CatalogItemKind.File)
     {
         Path = @"C:\catalog\book",
         Size = 42,
@@ -34,7 +35,7 @@ public sealed class LoansPluginGatingTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AuxiliaryData_ReportsImportedLoansAndBorrowers(bool useJsonProperties)
+    public async Task ImportLegacyLoans_ReportsImportedLoansAndBorrowers(bool useJsonProperties)
     {
         using var workspace = new TestWorkspace();
         using var database = OpenDatabase(workspace.Root);
@@ -53,18 +54,14 @@ public sealed class LoansPluginGatingTests
                 }
             }
             : Entry;
-        var outcome = await plugin.OnEntriesImportedAsync([entry]);
-        Assert.NotNull(outcome);
-        Assert.Empty(outcome.Warnings);
+        var warnings = await plugin.ImportLegacyLoansAsync([entry]);
+        Assert.Empty(warnings);
         var service = LoansTestHost.OpenService(repository);
         var loan = Assert.Single(service.GetHistory("book"));
         Assert.Equal("2024-03-01", loan.LoanDate);
         Assert.Equal(useJsonProperties ? "42" : null, loan.SourceId);
 
-        var data = plugin.GetAuxiliaryData();
-        Assert.Contains(data, group => group.Category == "loans" && group.AffectedCount == 1 &&
-            group.Sample == "Alice");
-        Assert.Contains(data, group => group.Category == "borrowers" && group.AffectedCount == 1);
+        Assert.Equal("Alice", Assert.Single(service.GetBorrowers()).Name);
     }
 
     [Fact]
@@ -84,11 +81,6 @@ public sealed class LoansPluginGatingTests
                     ["LoanDate"] = "2024-03-01"
                 }
             });
-
-            var import = new CatalogImportExtensionManager([]);
-            var outcome = await import.RunAsync([Entry], TimeSpan.FromSeconds(5));
-            Assert.Empty(outcome.Warnings);
-            Assert.Equal(0, outcome.AffectedEntries);
 
             var features = new CatalogFeatureExtensionManager([]);
             Assert.Empty(features.GetDecorations([Entry]));
@@ -121,7 +113,7 @@ public sealed class LoansPluginGatingTests
         var features = new CatalogFeatureExtensionManager([plugin]);
         var toolbar = Assert.Single(features.GetToolbars());
         var commands = features.GetToolbarCommands(toolbar.Id);
-        var media = Entry with { Kind = CatalogRecordKind.Media };
+        var media = Entry with { Kind = CatalogItemKind.Media };
         var unloanedMedia = media with { Id = "unloaned" };
         var lend = Assert.Single(commands, binding => binding.Button.CommandId == "skycd.loans.lend").Command;
         var loanActions = commands.Where(binding => binding.Button.CommandId != lend.CommandId).ToArray();
@@ -129,10 +121,9 @@ public sealed class LoansPluginGatingTests
         Assert.True(CatalogFeatureExtensionManager.CanExecute(lend, [media]));
         Assert.All(loanActions, binding => Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media])));
 
-        var outcome = await new CatalogImportExtensionManager([plugin])
-            .RunAsync([Entry], TimeSpan.FromSeconds(5));
-        Assert.Empty(outcome.Warnings);
-        Assert.Equal(1, outcome.AffectedEntries);
+        var warnings = await plugin
+            .ImportLegacyLoansAsync([Entry]);
+        Assert.Empty(warnings);
 
         Assert.All(loanActions, binding =>
         {
@@ -213,29 +204,31 @@ public sealed class LoansPluginGatingTests
     }
 
     [Theory]
-    [InlineData(CatalogRecordKind.File, false)]
-    [InlineData(CatalogRecordKind.Folder, false)]
-    [InlineData(CatalogRecordKind.NetworkFolder, false)]
-    [InlineData(CatalogRecordKind.NetworkResource, false)]
-    [InlineData(CatalogRecordKind.Media, true)]
-    public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogRecordKind kind, bool expected)
+    [InlineData(CatalogItemKind.File, false)]
+    [InlineData(CatalogItemKind.Folder, false)]
+    [InlineData(CatalogItemKind.NetworkFolder, false)]
+    [InlineData(CatalogItemKind.NetworkResource, false)]
+    [InlineData(CatalogItemKind.Media, true)]
+    public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogItemKind kind, bool expected)
     {
         var manager = new CatalogFeatureExtensionManager([new LoansPlugin(TestUserConfigurationService.Instance)]);
         var toolbar = Assert.Single(manager.GetToolbars());
         Assert.Equal(3, toolbar.Buttons.Count);
         var lend = Assert.Single(manager.GetToolbarCommands(toolbar.Id),
             binding => binding.Button.CommandId == "skycd.loans.lend").Command;
-        var selection = new[] { Entry with { Kind = CatalogRecordKind.Media }, Entry with { Kind = kind } };
+        var selection = new[] { Entry with { Kind = CatalogItemKind.Media }, Entry with { Kind = kind } };
         Assert.Equal(expected, CatalogFeatureExtensionManager.CanExecute(lend, selection));
         Assert.False(CatalogFeatureExtensionManager.CanExecute(lend, []));
     }
 
     [Fact]
-    public void ContextMenuContributionsKeepTheLoansSubmenuAndLeaveMainMenuEmpty()
+    public void ContextMenuContributionsKeepTheLoansSubmenuAndExposeLegacyImport()
     {
         var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
 
-        Assert.Empty(plugin.GetMenuContributions());
+        var import = Assert.Single(plugin.GetMenuContributions());
+        Assert.Equal("skycd.loans.importLegacy", import.CommandId);
+        Assert.Equal("Tools", import.Location);
         var contributions = plugin.GetContextMenuContributions().OrderBy(item => item.Order).ToArray();
         Assert.All(contributions, contribution => Assert.Equal("Loans", contribution.Location));
         Assert.Equal(

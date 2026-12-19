@@ -1,4 +1,6 @@
 using System;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -35,29 +37,43 @@ internal static class LoansTestHost
     private static IPluginDatabaseService CreateStorage(CatalogDocumentRepository repository) =>
         new AppPluginStorageApi(repository.Collection.Database, LoansPlugin.PluginId);
 
-    private sealed class TestCatalog(OpenCatalogState state) : ICatalogService
+    private sealed class TestCatalog(OpenCatalogState state) : ICatalogCollection
     {
-        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => new TestCatalogRepository(state);
+        public ICatalog Active => new TestCatalogRepository(state);
+        public ICatalog? FindById(string id) => id == Active.Id ? Active : null;
+        public Type ElementType => typeof(ICatalog);
+        public Expression Expression => throw new NotSupportedException();
+        public IQueryProvider Provider => throw new NotSupportedException();
+        public IEnumerator<ICatalog> GetEnumerator() => ((IEnumerable<ICatalog>)new[] { Active }).GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public ICatalog CreateTemporary() => throw new NotSupportedException();
 
-        private static CatalogRecord Project(SkyCD.Documents.CatalogDocument entry) =>
-            new(entry.Id, entry.Name, CatalogRecordKind.Media) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(entry.Properties) };
+        private static CatalogItem Project(SkyCD.Documents.CatalogDocument entry) =>
+            new(entry.Id, entry.Name, CatalogItemKind.Media) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(entry.Properties) };
 
-        private sealed class TestCatalogRepository(OpenCatalogState state) : ICatalogRepository
+        private sealed class TestCatalogRepository(OpenCatalogState state) : ICatalog, ICatalogItemsCollection
         {
             public string Id => state.Path ?? string.Empty;
+            public ICatalogItemsCollection Items => this;
+            public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
+            public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            public Type ElementType => typeof(CatalogItem);
+            public Expression Expression => QueryDocuments().Expression;
+            public IQueryProvider Provider => QueryDocuments().Provider;
+            public IEnumerator<CatalogItem> GetEnumerator() => QueryDocuments().GetEnumerator();
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-            public IQueryable<CatalogRecord> QueryDocuments() =>
+            public IQueryable<CatalogItem> QueryDocuments() =>
                 new TestQuery((state.Repository?.GetAll() ?? []).Select(Project).AsQueryable(), state.Repository!);
 
-            public Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
+            public Task<CatalogItem?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
                 Task.FromResult(state.Repository?.Get(id) is { } entry ? Project(entry) : null);
 
-            public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+            public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
                 CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-            public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+            public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
                 CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
             public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
@@ -69,16 +85,16 @@ internal static class LoansTestHost
         }
     }
 
-    private sealed class TestQuery(IQueryable<CatalogRecord> records, CatalogDocumentRepository repository)
-        : IQueryable<CatalogRecord>, IQueryProvider
+    private sealed class TestQuery(IQueryable<CatalogItem> records, CatalogDocumentRepository repository)
+        : IQueryable<CatalogItem>, IQueryProvider
     {
-        public Type ElementType => typeof(CatalogRecord);
+        public Type ElementType => typeof(CatalogItem);
 
         public Expression Expression => records.Expression;
 
         public IQueryProvider Provider => this;
 
-        public IEnumerator<CatalogRecord> GetEnumerator() => records.GetEnumerator();
+        public IEnumerator<CatalogItem> GetEnumerator() => records.GetEnumerator();
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
@@ -89,7 +105,7 @@ internal static class LoansTestHost
             (IQueryable<T>)Wrap(records.Provider.CreateQuery<T>(expression));
 
         private IQueryable Wrap(IQueryable query) =>
-            query is IQueryable<CatalogRecord> items ? new TestQuery(items, repository) : query;
+            query is IQueryable<CatalogItem> items ? new TestQuery(items, repository) : query;
 
         public object? Execute(Expression expression)
         {
@@ -98,13 +114,13 @@ internal static class LoansTestHost
                 call.Method.Name != nameof(CatalogQueryExtensions.ExecuteUpdateAsync) ||
                 call.Arguments[1] is not ConstantExpression
                 {
-                    Value: (Expression<Func<CatalogRecord, object?>> Property, object? Value)[] assignments
+                    Value: (Expression<Func<CatalogItem, object?>> Property, object? Value)[] assignments
                 })
             {
                 return records.Provider.Execute(expression);
             }
 
-            var matches = records.Provider.CreateQuery<CatalogRecord>(call.Arguments[0]).ToArray();
+            var matches = records.Provider.CreateQuery<CatalogItem>(call.Arguments[0]).ToArray();
             foreach (var record in matches)
             {
                 var document = repository.Get(record.Id)!;

@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -39,7 +40,7 @@ public sealed class CatalogLoanIntegrationTests
                 ("DueDate", "invalid"),
                 ("LoanUid", "orphan"))
         };
-        var records = entries.Select(entry => new CatalogRecord(entry.Id, entry.Name, CatalogRecordKind.File)
+        var records = entries.Select(entry => new CatalogItem(entry.Id, entry.Name, CatalogItemKind.File)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(entry.Properties)
         }).ToArray();
