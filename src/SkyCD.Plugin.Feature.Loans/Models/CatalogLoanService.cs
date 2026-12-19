@@ -1,4 +1,6 @@
 using System;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -17,11 +19,11 @@ namespace SkyCD.Plugin.Feature.Loans.Models;
 public sealed class CatalogLoanService
 {
     internal const string HistoryProperty = "loan_history";
-    private readonly ICatalogService catalog;
+    private readonly ICatalogCollection catalog;
     private readonly LoanRecordStore<BorrowerDocument> borrowers;
     private readonly object contactsGate = new();
 
-    public CatalogLoanService(ICatalogService catalog, IPluginDatabaseService storage)
+    public CatalogLoanService(ICatalogCollection catalog, IPluginDatabaseService storage)
     {
         this.catalog = catalog;
         borrowers = new(storage.OpenCollection("borrowers"));
@@ -29,11 +31,11 @@ public sealed class CatalogLoanService
 
     private LoanDocument[] ReadAllLoans()
     {
-        using var repository = catalog.GetCatalogRepository();
-        return repository.QueryDocuments().AsEnumerable().SelectMany(ReadHistory).ToArray();
+        using var repository = catalog.Active;
+        return repository.Items.AsEnumerable().SelectMany(ReadHistory).ToArray();
     }
 
-    internal static List<LoanDocument> ReadHistory(CatalogRecord entry)
+    internal static List<LoanDocument> ReadHistory(CatalogItem entry)
     {
         if (entry.Properties.GetValueOrDefault(HistoryProperty) is not { } value)
         {
@@ -66,8 +68,8 @@ public sealed class CatalogLoanService
 
     private async Task<List<LoanDocument>> LoadHistoryAsync(string entryId, CancellationToken cancellationToken = default)
     {
-        using var repository = catalog.GetCatalogRepository();
-        var entry = await repository.GetDocumentAsync(entryId, cancellationToken) ?? throw new LoanEditException();
+        using var repository = catalog.Active;
+        var entry = await repository.Items.FindByIdAsync(entryId, cancellationToken) ?? throw new LoanEditException();
         return ReadHistory(entry);
     }
 
@@ -78,8 +80,8 @@ public sealed class CatalogLoanService
             loan => new LoanDetails(loan.Note, borrowers.Get(loan.BorrowerId)?.Name ?? loan.BorrowerName),
             StringComparer.Ordinal);
         var value = JsonSerializer.SerializeToElement(new LoanHistory(history, details), JsonSerializerOptions.Web);
-        using var repository = catalog.GetCatalogRepository();
-        var updated = await repository.QueryDocuments().Where(entry => entry.Id == entryId)
+        using var repository = catalog.Active;
+        var updated = await repository.Items.Where(entry => entry.Id == entryId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Properties[HistoryProperty], value),
                 cancellationToken);
         if (updated != 1)
@@ -105,8 +107,8 @@ public sealed class CatalogLoanService
 
     public string GetEntryName(string entryId)
     {
-        using var repository = catalog.GetCatalogRepository();
-        return repository.QueryDocuments().Where(entry => entry.Id == entryId).Take(1).Select(entry => entry.Name)
+        using var repository = catalog.Active;
+        return repository.Items.Where(entry => entry.Id == entryId).Take(1).Select(entry => entry.Name)
             .AsEnumerable().FirstOrDefault() ?? entryId;
     }
 
@@ -210,8 +212,8 @@ public sealed class CatalogLoanService
 
     public IReadOnlyList<LoanDocument> GetHistory(string entryId)
     {
-        using var repository = catalog.GetCatalogRepository();
-        return repository.QueryDocuments()
+        using var repository = catalog.Active;
+        return repository.Items
             .Where(entry => entry.Id == entryId).Take(1).AsEnumerable()
             .SelectMany(ReadHistory)
             .OrderByDescending(loan => loan.IsActive)

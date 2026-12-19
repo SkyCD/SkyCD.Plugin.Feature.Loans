@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,7 +16,7 @@ namespace SkyCD.Plugin.Feature.Loans.Import;
 
 public sealed class ImportedLoanMapper(CatalogLoanService service)
 {
-    public async Task<IReadOnlyList<string>> ImportAsync(IReadOnlyList<CatalogRecord> entries, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>> ImportAsync(IReadOnlyList<CatalogItem> entries, CancellationToken cancellationToken = default)
     {
         var warnings = new List<string>();
         foreach (var entry in entries)

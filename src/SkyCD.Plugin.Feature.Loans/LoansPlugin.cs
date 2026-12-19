@@ -1,4 +1,6 @@
 using System;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -32,7 +34,6 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// </summary>
 public sealed class LoansPlugin :
     IPluginCapability, IHasSecretProperties, ICatalogFeaturePluginCapability,
-    ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability,
     IMenuPluginCapability, IPluginConfigurationCapability
 {
     private readonly Func<string, string> getText;
@@ -40,7 +41,7 @@ public sealed class LoansPlugin :
     private readonly IUserConfigurationService configuration;
 
     public LoansPlugin(IUserConfigurationService configuration,
-        ITranslationService? registry = null, ICatalogService? catalog = null,
+        ITranslationService? registry = null, ICatalogCollection? catalog = null,
         IPluginDatabaseService? storage = null)
     {
         this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
@@ -58,12 +59,13 @@ public sealed class LoansPlugin :
     private const string ReturnCommandId = "skycd.loans.return";
     private const string EditCommandId = "skycd.loans.edit";
     private const string HistoryCommandId = "skycd.loans.history";
+    private const string ImportLoansCommandId = "skycd.loans.importLegacy";
     private const string ContactsCommandId = "skycd.loans.contacts";
     private const string ContactsPageId = "contacts";
     private const string DetailsTabKey = "skycd.loans.details";
     private const string EntryIdProperty = "EntryId";
 
-    private readonly ICatalogService? catalog;
+    private readonly ICatalogCollection? catalog;
     private readonly IPluginDatabaseService? storage;
     private CatalogLoanService? cachedService;
 
@@ -117,7 +119,7 @@ public sealed class LoansPlugin :
     private Task OpenContactsAsync() => configuration.OpenPageAsync(ContactsPageId);
 
     /// <inheritdoc />
-    public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries)
+    public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries)
     {
         var service = Service();
         if (service is null)
@@ -141,7 +143,7 @@ public sealed class LoansPlugin :
         return decorations;
     }
 
-    private static LoanDocument? GetActiveLoan(CatalogRecord entry) =>
+    private static LoanDocument? GetActiveLoan(CatalogItem entry) =>
         CatalogLoanService.ReadHistory(entry).Where(loan => loan.IsActive)
             .OrderByDescending(loan => loan.LoanDate, StringComparer.Ordinal).ThenBy(loan => loan.Id, StringComparer.Ordinal)
             .FirstOrDefault();
@@ -159,7 +161,7 @@ public sealed class LoansPlugin :
     /// <inheritdoc />
     public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields()
     {
-        string? Borrower(CatalogRecord entry) =>
+        string? Borrower(CatalogItem entry) =>
             GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
         return
         [
@@ -198,13 +200,13 @@ public sealed class LoansPlugin :
         ])
     ];
 
-    private static bool IsLendable(CatalogRecord entry) => entry.Kind == CatalogRecordKind.Media;
+    private static bool IsLendable(CatalogItem entry) => entry.Kind == CatalogItemKind.Media;
 
-    private bool HasActiveLoan(CatalogRecord entry) =>
+    private bool HasActiveLoan(CatalogItem entry) =>
         IsLendable(entry) && Service()?.GetHistory(entry.Id).Any(loan => loan.IsActive) == true;
 
     /// <inheritdoc />
-    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogRecord entry)
+    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry)
     {
         if (Service() is not { } service)
         {
@@ -226,11 +228,11 @@ public sealed class LoansPlugin :
     }
 
     /// <inheritdoc />
-    public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry,
+    public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry,
         CancellationToken cancellationToken = default) =>
         ExecuteEntryCommandAsync(commandId, [entry], cancellationToken);
 
-    public async Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogRecord> entries,
+    public async Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogItem> entries,
         CancellationToken cancellationToken = default)
     {
         if (entries.Count == 0 || Service() is not { } service)
@@ -296,7 +298,7 @@ public sealed class LoansPlugin :
         return false;
     }
 
-    internal async Task<bool> ReturnSelectedAsync(CatalogLoanService service, IReadOnlyList<CatalogRecord> entries,
+    internal async Task<bool> ReturnSelectedAsync(CatalogLoanService service, IReadOnlyList<CatalogItem> entries,
         Func<Task<bool>> confirmAsync, Func<Task> showNoActiveLoansAsync, CancellationToken cancellationToken = default)
     {
         var active = entries.Select(entry => service.GetHistory(entry.Id).FirstOrDefault(loan => loan.IsActive))
@@ -340,7 +342,11 @@ public sealed class LoansPlugin :
     }
 
     /// <inheritdoc />
-    public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
+    public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        [new(ImportLoansCommandId, getText(LoansKeys.ImportLegacyLoans), "Tools", 40)
+        {
+            CanExecute = context => catalog is not null && storage is not null && context.HasCatalogEntries
+        }];
 
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
@@ -356,6 +362,18 @@ public sealed class LoansPlugin :
     public async Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
         CancellationToken cancellationToken = default)
     {
+        if (commandId == ImportLoansCommandId && catalog is not null)
+        {
+            using var active = catalog.Active;
+            var warnings = await ImportLegacyLoansAsync(await active.Items.GetAll(cancellationToken).ToArrayAsync(cancellationToken), cancellationToken);
+            if (warnings.Count > 0)
+            {
+                await CatalogQuestionDialog.AskAsync(getText(LoansKeys.ImportLegacyLoans), string.Join(Environment.NewLine, warnings),
+                    SkyCD.UI.Dialogs.QuestionButtons.Ok, icon: QuestionIcon.Information);
+            }
+            return;
+        }
+
         if (commandId == ContactsCommandId)
         {
             await configuration.OpenPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
@@ -368,67 +386,24 @@ public sealed class LoansPlugin :
         }
 
         await ExecuteEntryCommandAsync(commandId,
-            new CatalogRecord(entryId, string.Empty, CatalogRecordKind.File), cancellationToken).ConfigureAwait(false);
+            new CatalogItem(entryId, string.Empty, CatalogItemKind.File), cancellationToken).ConfigureAwait(false);
     }
 
-    /// <inheritdoc />
-    public async Task<ImportOutcome?> OnEntriesImportedAsync(IReadOnlyList<CatalogRecord> entries,
+    internal async Task<IReadOnlyList<string>> ImportLegacyLoansAsync(IReadOnlyList<CatalogItem> entries,
         CancellationToken cancellationToken = default)
     {
         if (Service() is not { } service || entries.Count == 0)
         {
-            return null;
+            return [];
         }
 
         var warnings = await new ImportedLoanMapper(service).ImportAsync(entries, cancellationToken);
         Invalidate();
-        return new ImportOutcome(warnings, entries.Count);
-    }
-
-    /// <inheritdoc />
-    public IReadOnlyList<CatalogAuxiliaryDataGroup> GetAuxiliaryData()
-    {
-        if (Service() is not { } service)
-        {
-            return [];
-        }
-
-        var groups = new List<CatalogAuxiliaryDataGroup>();
-        var activeLoans = service.GetActiveLoans(DateOnly.FromDateTime(DateTime.Today));
-        if (activeLoans.Count > 0)
-        {
-            groups.Add(new CatalogAuxiliaryDataGroup(
-                FileFormatDataLossCategories.Loans,
-                "activeLoans",
-                activeLoans.Count,
-                Sample(activeLoans.Values.Select(static loan => loan.Borrower))));
-        }
-
-        var contacts = service.GetBorrowers();
-        if (contacts.Count > 0)
-        {
-            groups.Add(new CatalogAuxiliaryDataGroup(
-                FileFormatDataLossCategories.Borrowers,
-                "contacts",
-                contacts.Count,
-                Sample(contacts.Select(static contact => contact.Name))));
-        }
-
-        return groups;
+        return warnings;
     }
 
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(LoansPlugin).Assembly, "SkyCD.Plugin.Feature.Loans.Translations.");
-
-    private static string? Sample(IEnumerable<string> names)
-    {
-        var sample = names
-            .Where(static name => !string.IsNullOrWhiteSpace(name))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(3)
-            .ToList();
-        return sample.Count == 0 ? null : string.Join(", ", sample);
-    }
 
     private void Invalidate()
     {
