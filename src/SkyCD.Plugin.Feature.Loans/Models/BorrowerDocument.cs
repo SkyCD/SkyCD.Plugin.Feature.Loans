@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Feature.Loans.Models;
 
-public sealed class BorrowerDocument
+public sealed class BorrowerDocument : IModel<string>
 {
     public string Id { get; init; } = string.Empty;
 

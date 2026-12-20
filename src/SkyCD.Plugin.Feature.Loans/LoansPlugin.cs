@@ -36,13 +36,13 @@ public sealed class LoansPlugin :
 {
     private readonly Func<string, string> getText;
 
-    private readonly IUserConfigurationService configuration;
+    private readonly IUserInterfaceService userInterface;
 
-    public LoansPlugin(IUserConfigurationService configuration,
+    public LoansPlugin(IUserInterfaceService userInterface,
         ITranslationService? registry = null, ICatalogCollection? catalog = null,
         IPluginDatabaseService? storage = null)
     {
-        this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+        this.userInterface = userInterface ?? throw new ArgumentNullException(nameof(userInterface));
         this.catalog = catalog;
         this.storage = storage;
         getText = registry is null ? key => LoansKeys.Text.Get(key) : registry.Get;
@@ -72,92 +72,46 @@ public sealed class LoansPlugin :
     public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
     /// <inheritdoc />
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-        [new(ContactsPageId, getText(LoansKeys.Contacts), Order: -30)];
+    public IReadOnlyDictionary<string, IPluginConfigurationPage> ConfigurationPages =>
+        new Dictionary<string, IPluginConfigurationPage> { [ContactsPageId] = new Configuration.ContactsConfigurationPage(this) };
 
-    /// <inheritdoc />
-    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!request.ConfigurationId.Equals(ContactsPageId, StringComparison.OrdinalIgnoreCase))
+    internal string ContactsTitle => getText(LoansKeys.Contacts);
+
+    internal object CreateContactsContent() => Service() is { } service
+        ? new ContactsView
         {
-            return Task.FromResult(new PluginConfigurationPage(
-                () => new ConfigurationMessageView { Text = $"Unsupported configuration '{request.ConfigurationId}'." },
-                _ => Task.FromResult(new PluginConfigurationResult
-                {
-                    Success = false,
-                    Error = $"Unsupported configuration '{request.ConfigurationId}'."
-                })));
+            DataContext = new ContactsDialogViewModel(service, Invalidate,
+                async (title, question) => await CatalogQuestionDialog.AskAsync(title, question,
+                    icon: QuestionIcon.Question) == SkyCD.UI.Dialogs.QuestionResult.Yes)
         }
+        : new ConfigurationMessageView { Text = getText(LoansKeys.ContactsRequireCatalog) };
 
-        return Task.FromResult(new PluginConfigurationPage(
-            () => Service() is { } service
-                ? new ContactsView
-                {
-                    DataContext = new ContactsDialogViewModel(service, Invalidate,
-                        async (title, question) => await CatalogQuestionDialog.AskAsync(title, question,
-                            icon: QuestionIcon.Question) == SkyCD.UI.Dialogs.QuestionResult.Yes)
-                }
-                : new ConfigurationMessageView { Text = getText(LoansKeys.ContactsRequireCatalog) },
-            token =>
-            {
-                token.ThrowIfCancellationRequested();
-                return Task.FromResult(new PluginConfigurationResult
-                {
-                    Success = true,
-                    Settings = request.CurrentSettings
-                });
-            }));
-    }
+    private Task OpenContactsAsync() => OpenContactsAsync(CancellationToken.None);
 
-    private Task OpenContactsAsync() => configuration.OpenPageAsync(ContactsPageId);
+    internal Task OpenContactsAsync(CancellationToken cancellationToken) =>
+        userInterface.AvailableConfigurationPages.TryGetValue($"plugin:{PluginId}/{ContactsPageId}", out var page)
+            ? page.OpenAsync(cancellationToken) : Task.CompletedTask;
 
     /// <inheritdoc />
     public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
         Service() is { } service ? [new LoanDecoration(GetActiveLoan, service, getText)] : [];
 
-    private static LoanDocument? GetActiveLoan(CatalogItem entry) =>
+    internal static LoanDocument? GetActiveLoan(CatalogItem entry) =>
         CatalogLoanService.ReadHistory(entry).Where(loan => loan.IsActive)
             .OrderByDescending(loan => loan.LoanDate, StringComparer.Ordinal).ThenBy(loan => loan.Id, StringComparer.Ordinal)
             .FirstOrDefault();
 
     /// <inheritdoc />
-    public IReadOnlyList<DetailsColumnContribution> DetailsColumns =>
+    public IReadOnlyList<IDetailsColumn> DetailsColumns =>
     [
-        new(
-            "skycd.loans.lentTo",
-            getText(LoansKeys.LentTo),
-            55,
-            entry => GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null)
+        new LoanBorrowerColumn(this, "skycd.loans.lentTo", getText(LoansKeys.LentTo), true),
+        new LoanPresenceColumn("skycd.loans.active", getText(LoansKeys.ActiveLoans), false),
+        new LoanPresenceColumn("skycd.loans.overdue", getText(LoansKeys.OverdueLoans), true),
+        new LoanBorrowerColumn(this, "skycd.loans.borrower", getText(LoansKeys.Borrower), false)
     ];
 
-    /// <inheritdoc />
-    public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields
-    {
-        get
-        {
-            string? Borrower(CatalogItem entry) =>
-                GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
-            return
-            [
-                new(
-                "skycd.loans.active",
-                getText(LoansKeys.ActiveLoans),
-                entry => GetActiveLoan(entry) is not null),
-            new(
-                "skycd.loans.overdue",
-                getText(LoansKeys.OverdueLoans),
-                entry => GetActiveLoan(entry)?.IsOverdue(DateOnly.FromDateTime(DateTime.Today)) == true),
-            new(
-                "skycd.loans.borrower",
-                getText(LoansKeys.Borrower),
-                entry => Borrower(entry) is not null,
-                entry => Borrower(entry))
-            ];
-        }
-    }
+    internal string? GetBorrowerName(CatalogItem entry) =>
+        GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
 
     public IReadOnlyList<ToolbarContribution> Toolbars =>
     [
@@ -328,7 +282,7 @@ public sealed class LoansPlugin :
     {
         if (commandId == ContactsCommandId)
         {
-            await configuration.OpenPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
+            await OpenContactsAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
 
