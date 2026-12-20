@@ -118,46 +118,22 @@ public sealed class LoansPlugin :
     public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
         Service() is { } service ? [new LoanDecoration(GetActiveLoan, service, getText)] : [];
 
-    private static LoanDocument? GetActiveLoan(CatalogItem entry) =>
+    internal static LoanDocument? GetActiveLoan(CatalogItem entry) =>
         CatalogLoanService.ReadHistory(entry).Where(loan => loan.IsActive)
             .OrderByDescending(loan => loan.LoanDate, StringComparer.Ordinal).ThenBy(loan => loan.Id, StringComparer.Ordinal)
             .FirstOrDefault();
 
     /// <inheritdoc />
-    public IReadOnlyList<DetailsColumnContribution> DetailsColumns =>
+    public IReadOnlyList<IDetailsColumn> DetailsColumns =>
     [
-        new(
-            "skycd.loans.lentTo",
-            getText(LoansKeys.LentTo),
-            55,
-            entry => GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null)
+        new LoanBorrowerColumn(this, "skycd.loans.lentTo", getText(LoansKeys.LentTo), true),
+        new LoanPresenceColumn("skycd.loans.active", getText(LoansKeys.ActiveLoans), false),
+        new LoanPresenceColumn("skycd.loans.overdue", getText(LoansKeys.OverdueLoans), true),
+        new LoanBorrowerColumn(this, "skycd.loans.borrower", getText(LoansKeys.Borrower), false)
     ];
 
-    /// <inheritdoc />
-    public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields
-    {
-        get
-        {
-            string? Borrower(CatalogItem entry) =>
-                GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
-            return
-            [
-                new(
-                "skycd.loans.active",
-                getText(LoansKeys.ActiveLoans),
-                entry => GetActiveLoan(entry) is not null),
-            new(
-                "skycd.loans.overdue",
-                getText(LoansKeys.OverdueLoans),
-                entry => GetActiveLoan(entry)?.IsOverdue(DateOnly.FromDateTime(DateTime.Today)) == true),
-            new(
-                "skycd.loans.borrower",
-                getText(LoansKeys.Borrower),
-                entry => Borrower(entry) is not null,
-                entry => Borrower(entry))
-            ];
-        }
-    }
+    internal string? GetBorrowerName(CatalogItem entry) =>
+        GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
 
     public IReadOnlyList<ToolbarContribution> Toolbars =>
     [

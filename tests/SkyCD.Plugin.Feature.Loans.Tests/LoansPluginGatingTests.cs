@@ -54,7 +54,6 @@ public sealed class LoansPluginGatingTests
             var features = new CatalogFeatureExtensionManager([]);
             Assert.Empty(features.GetDecorations([Entry]));
             Assert.Empty(features.GetDetailsColumns());
-            Assert.Empty(features.GetAdvancedSearchFields());
             Assert.Empty(new MenuExtensionManager([]).GetContextMenuContributions());
             Assert.Empty(features.GetEntryDetailsTabs(Entry));
 
@@ -146,27 +145,27 @@ public sealed class LoansPluginGatingTests
         Assert.False(decoration.Attention);
         Assert.Equal("Alice", decoration.Tooltip);
 
-        var column = Assert.Single(features.GetDetailsColumns());
-        Assert.Equal("Alice", column.SelectValue(loanedEntry));
+        var column = Assert.Single(features.GetDetailsColumns(), contribution => contribution.IsVisibleInDetails);
+        Assert.Equal("Alice", column.GetValue(loanedEntry));
         Assert.Equal(5, menus.GetContextMenuContributions().Count);
 
         var loansTab = Assert.Single(features.GetEntryDetailsTabs(loanedEntry));
         Assert.Equal("skycd.loans.details", loansTab.Key);
         Assert.EndsWith("Loans", loansTab.Title, StringComparison.Ordinal);
 
-        var searchFields = features.GetAdvancedSearchFields();
-        Assert.Equal(3, searchFields.Count);
+        var searchFields = features.GetDetailsColumns();
+        Assert.Equal(4, searchFields.Count);
         var activeField = Assert.Single(searchFields, field => field.Key == "skycd.loans.active");
-        Assert.True(activeField.Matches(loanedEntry));
+        Assert.True(activeField.BuildFilter(CatalogComparisonMethod.IsPresent, string.Empty).Compile()(loanedEntry));
         var overdueField = Assert.Single(searchFields, field => field.Key == "skycd.loans.overdue");
-        Assert.False(overdueField.Matches(loanedEntry));
+        Assert.False(overdueField.BuildFilter(CatalogComparisonMethod.IsPresent, string.Empty).Compile()(loanedEntry));
         var borrowerField = Assert.Single(searchFields, field => field.Key == "skycd.loans.borrower");
-        Assert.Equal("Alice", borrowerField.SelectValue?.Invoke(loanedEntry));
+        Assert.Equal("Alice", borrowerField.GetValue(loanedEntry));
 
         var reEnabled = LoansTestHost.CreatePlugin(provider);
         var restored = new CatalogFeatureExtensionManager([reEnabled]);
         Assert.Single(restored.GetDecorations([loanedEntry]));
-        Assert.Single(restored.GetDetailsColumns());
+        Assert.Single(restored.GetDetailsColumns(), contribution => contribution.IsVisibleInDetails);
 
         EntryDetailsTabRequestEventArgs? tabRequest = null;
         features.DetailsTabRequested += (_, args) => tabRequest = args;
@@ -202,7 +201,7 @@ public sealed class LoansPluginGatingTests
         Assert.All(loanActions, binding => Assert.False(menus.CanExecute(binding, new MenuCommandAvailabilityContext([media], true))));
         var returnedEntry = Entry with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(repository.Get(Entry.Id)!.Properties) };
         Assert.Empty(features.GetDecorations([returnedEntry]));
-        Assert.Null(column.SelectValue(returnedEntry));
+        Assert.Null(column.GetValue(returnedEntry));
 
         var history = Assert.Single(service.GetHistory("book"));
         Assert.False(history.IsActive);
