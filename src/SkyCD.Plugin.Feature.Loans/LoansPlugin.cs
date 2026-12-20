@@ -112,7 +112,7 @@ public sealed class LoansPlugin :
             }));
     }
 
-    private Task OpenContactsAsync() => userInterface.OpenPageAsync(ContactsPageId);
+    private Task OpenContactsAsync() => userInterface.OpenOptionsPageAsync(ContactsPageId);
 
     /// <inheritdoc />
     public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
@@ -304,7 +304,7 @@ public sealed class LoansPlugin :
     {
         if (commandId == ContactsCommandId)
         {
-            await userInterface.OpenPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
+            await userInterface.OpenOptionsPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
             return;
         }
 
