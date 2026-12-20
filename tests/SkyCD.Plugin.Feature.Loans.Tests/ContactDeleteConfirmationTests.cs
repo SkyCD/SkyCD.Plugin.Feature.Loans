@@ -22,7 +22,7 @@ public sealed class ContactDeleteConfirmationTests
     public async Task DeleteContactAsksForConfirmationAndDeletesOnYes()
     {
         TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         try
         {
             using var workspace = new TestWorkspace();
@@ -51,7 +51,7 @@ public sealed class ContactDeleteConfirmationTests
         finally
         {
             TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         }
     }
 
@@ -61,7 +61,7 @@ public sealed class ContactDeleteConfirmationTests
     public async Task DeleteContactKeepsDataWhenConfirmationDeclines(QuestionResult answer)
     {
         TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         try
         {
             using var workspace = new TestWorkspace();
@@ -85,7 +85,7 @@ public sealed class ContactDeleteConfirmationTests
         finally
         {
             TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         }
     }
 
@@ -93,7 +93,7 @@ public sealed class ContactDeleteConfirmationTests
     public async Task DeleteContactProceedsWithoutPromptWhenNoDialogApiIsProvided()
     {
         TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         try
         {
             using var workspace = new TestWorkspace();
@@ -111,7 +111,7 @@ public sealed class ContactDeleteConfirmationTests
         finally
         {
             TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         }
     }
 
@@ -119,7 +119,7 @@ public sealed class ContactDeleteConfirmationTests
     public async Task DeleteContactDiscardsUnsavedDraftWithoutPrompting()
     {
         TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         try
         {
             using var workspace = new TestWorkspace();
@@ -139,7 +139,7 @@ public sealed class ContactDeleteConfirmationTests
         finally
         {
             TestCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         }
     }
 

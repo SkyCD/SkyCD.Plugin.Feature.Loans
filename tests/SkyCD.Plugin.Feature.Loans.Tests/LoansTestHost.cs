@@ -31,7 +31,7 @@ internal static class LoansTestHost
     }
 
     internal static LoansPlugin CreatePlugin(OpenCatalogState state) =>
-        new(TestUserConfigurationService.Instance, catalog: new TestCatalog(state),
+        new(TestUserInterfaceService.Instance, catalog: new TestCatalog(state),
             storage: CreateStorage(state.Repository!));
 
     private static IPluginDatabaseService CreateStorage(CatalogDocumentRepository repository) =>
@@ -73,11 +73,7 @@ internal static class LoansTestHost
             public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
                 CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-            public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
-                CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-            public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
-                CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
             public void Dispose()
             {
