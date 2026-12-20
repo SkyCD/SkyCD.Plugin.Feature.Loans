@@ -60,7 +60,6 @@ public sealed class LoansPlugin :
     private const string ContactsCommandId = "skycd.loans.contacts";
     private const string ContactsPageId = "contacts";
     private const string DetailsTabKey = "skycd.loans.details";
-    private const string EntryIdProperty = "EntryId";
 
     private readonly ICatalogCollection? catalog;
     private readonly IPluginDatabaseService? storage;
@@ -146,7 +145,7 @@ public sealed class LoansPlugin :
             .FirstOrDefault();
 
     /// <inheritdoc />
-    public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() =>
+    public IReadOnlyList<DetailsColumnContribution> DetailsColumns =>
     [
         new(
             "skycd.loans.lentTo",
@@ -156,13 +155,15 @@ public sealed class LoansPlugin :
     ];
 
     /// <inheritdoc />
-    public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields()
+    public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields
     {
-        string? Borrower(CatalogItem entry) =>
-            GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
-        return
-        [
-            new(
+        get
+        {
+            string? Borrower(CatalogItem entry) =>
+                GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
+            return
+            [
+                new(
                 "skycd.loans.active",
                 getText(LoansKeys.ActiveLoans),
                 entry => GetActiveLoan(entry) is not null),
@@ -175,19 +176,11 @@ public sealed class LoansPlugin :
                 getText(LoansKeys.Borrower),
                 entry => Borrower(entry) is not null,
                 entry => Borrower(entry))
-        ];
+            ];
+        }
     }
 
-    /// <inheritdoc />
-    public IReadOnlyList<EntryCommandContribution> GetEntryCommands() =>
-    [
-        new(LendCommandId, getText(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
-        new(ReturnCommandId, getText(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
-        new(EditCommandId, getText(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
-        new(HistoryCommandId, getText(LoansKeys.LoanHistory), 53)
-    ];
-
-    public IReadOnlyList<ToolbarContribution> GetToolbars() =>
+    public IReadOnlyList<ToolbarContribution> Toolbars =>
     [
         new("skycd.loans.lending", getText(LoansKeys.Lending), 50,
         [
@@ -224,12 +217,7 @@ public sealed class LoansPlugin :
         ];
     }
 
-    /// <inheritdoc />
-    public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry,
-        CancellationToken cancellationToken = default) =>
-        ExecuteEntryCommandAsync(commandId, [entry], cancellationToken);
-
-    public async Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogItem> entries,
+    private async Task<bool> ExecuteLoanActionAsync(string commandId, IReadOnlyList<CatalogItem> entries,
         CancellationToken cancellationToken = default)
     {
         if (entries.Count == 0 || Service() is not { } service)
@@ -339,15 +327,19 @@ public sealed class LoansPlugin :
     }
 
     /// <inheritdoc />
-    public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
+    public IReadOnlyCollection<MenuContribution> MenuContributions => [];
 
     /// <inheritdoc />
-    public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
+    public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
     [
-        new(LendCommandId, getText(LoansKeys.MarkLent), "Loans", 10),
-        new(ReturnCommandId, getText(LoansKeys.MarkReturned), "Loans", 20),
-        new(EditCommandId, getText(LoansKeys.EditLending), "Loans", 25),
-        new(HistoryCommandId, getText(LoansKeys.LoanHistory), "Loans", 30),
+        new(LendCommandId, getText(LoansKeys.MarkLent), "Loans", 10)
+        { CanExecute = context => context.Selection.Count > 0 && context.Selection.All(IsLendable) },
+        new(ReturnCommandId, getText(LoansKeys.MarkReturned), "Loans", 20)
+        { CanExecute = context => context.Selection.Count > 0 && context.Selection.All(HasActiveLoan) },
+        new(EditCommandId, getText(LoansKeys.EditLending), "Loans", 25)
+        { CanExecute = context => context.Selection.Count > 0 && context.Selection.All(HasActiveLoan) },
+        new(HistoryCommandId, getText(LoansKeys.LoanHistory), "Loans", 30)
+        { CanExecute = context => context.Selection.Count > 0 },
         new(ContactsCommandId, getText(LoansKeys.ManageContacts), "Loans", 40)
     ];
 
@@ -361,13 +353,11 @@ public sealed class LoansPlugin :
             return;
         }
 
-        if (context.Properties?.GetValueOrDefault(EntryIdProperty) is not { Length: > 0 } entryId)
+        var contribution = ContextMenuContributions.FirstOrDefault(item => item.CommandId == commandId);
+        if (contribution?.CanExecute?.Invoke(new MenuCommandAvailabilityContext(context.Selection, true)) == true)
         {
-            return;
+            await ExecuteLoanActionAsync(commandId, context.Selection, cancellationToken);
         }
-
-        await ExecuteEntryCommandAsync(commandId,
-            new CatalogItem(entryId, string.Empty, CatalogItemKind.File), cancellationToken).ConfigureAwait(false);
     }
 
     private static readonly EmbeddedTranslationCatalog Catalogs =
