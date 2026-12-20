@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq.Expressions;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Exceptions;
@@ -12,6 +13,8 @@ internal sealed class LoanPresenceColumn(string key, string title, bool overdue)
     public string Title => title;
     public int Order => 55;
     public bool IsVisibleInDetails => false;
+    public IReadOnlyCollection<CatalogComparisonMethod> SupportedExpressions =>
+        [CatalogComparisonMethod.IsPresent, CatalogComparisonMethod.IsMissing];
     public string? GetValue(CatalogItem item) => IsPresent(item) ? Title : null;
 
     public Expression<Func<CatalogItem, bool>> BuildFilter(CatalogComparisonMethod comparisonMethod, string searchTerm) =>

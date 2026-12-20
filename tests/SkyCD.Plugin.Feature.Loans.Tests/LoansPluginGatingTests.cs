@@ -9,6 +9,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Catalog.Exceptions;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Menu;
@@ -157,10 +158,14 @@ public sealed class LoansPluginGatingTests
         Assert.Equal(4, searchFields.Count);
         var activeField = Assert.Single(searchFields, field => field.Key == "skycd.loans.active");
         Assert.True(activeField.BuildFilter(CatalogComparisonMethod.IsPresent, string.Empty).Compile()(loanedEntry));
+        Assert.Equal([CatalogComparisonMethod.IsPresent, CatalogComparisonMethod.IsMissing], activeField.SupportedExpressions);
+        Assert.Throws<UnsupportedCatalogComparisonException>(() => activeField.BuildFilter(CatalogComparisonMethod.Contains, "Alice"));
         var overdueField = Assert.Single(searchFields, field => field.Key == "skycd.loans.overdue");
         Assert.False(overdueField.BuildFilter(CatalogComparisonMethod.IsPresent, string.Empty).Compile()(loanedEntry));
         var borrowerField = Assert.Single(searchFields, field => field.Key == "skycd.loans.borrower");
         Assert.Equal("Alice", borrowerField.GetValue(loanedEntry));
+        Assert.Contains(CatalogComparisonMethod.Contains, borrowerField.SupportedExpressions);
+        Assert.True(borrowerField.BuildFilter(CatalogComparisonMethod.Contains, "ALI").Compile()(loanedEntry));
 
         var reEnabled = LoansTestHost.CreatePlugin(provider);
         var restored = new CatalogFeatureExtensionManager([reEnabled]);

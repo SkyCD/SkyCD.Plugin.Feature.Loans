@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Linq.Expressions;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Exceptions;
@@ -13,11 +15,18 @@ internal sealed class LoanBorrowerColumn(LoansPlugin plugin, string key, string 
     public string Title => title;
     public int Order => 55;
     public bool IsVisibleInDetails => visible;
+    public IReadOnlyCollection<CatalogComparisonMethod> SupportedExpressions =>
+    [
+        CatalogComparisonMethod.Contains, CatalogComparisonMethod.Equals, CatalogComparisonMethod.NotEquals,
+        CatalogComparisonMethod.StartsWith, CatalogComparisonMethod.EndsWith, CatalogComparisonMethod.GreaterThan,
+        CatalogComparisonMethod.GreaterThanOrEqual, CatalogComparisonMethod.LessThan, CatalogComparisonMethod.LessThanOrEqual,
+        CatalogComparisonMethod.IsMissing, CatalogComparisonMethod.IsPresent
+    ];
     public string? GetValue(CatalogItem item) => plugin.GetBorrowerName(item);
 
     public Expression<Func<CatalogItem, bool>> BuildFilter(CatalogComparisonMethod comparisonMethod, string searchTerm)
     {
-        if (!Enum.IsDefined(comparisonMethod))
+        if (!SupportedExpressions.Contains(comparisonMethod))
         {
             throw new UnsupportedCatalogComparisonException(comparisonMethod);
         }
