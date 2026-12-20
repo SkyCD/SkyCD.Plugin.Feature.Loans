@@ -1,4 +1,3 @@
-using SkyCD.Testing;
 using System;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Models;
@@ -58,7 +57,7 @@ internal static class LoansTestHost
         {
             public string Id => state.Path ?? string.Empty;
             public ICatalogItemsCollection Items => this;
-            public IActionLogCollection ActionLog { get; } = new InMemoryActionLogCollection();
+
             public event EventHandler<CatalogItem>? Changed { add { } remove { } }
             public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
             public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
