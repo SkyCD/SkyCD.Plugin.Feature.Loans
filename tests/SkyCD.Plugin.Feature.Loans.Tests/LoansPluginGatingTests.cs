@@ -224,7 +224,7 @@ public sealed class LoansPluginGatingTests
     [InlineData(CatalogItemKind.Media, true)]
     public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogItemKind kind, bool expected)
     {
-        var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
+        var plugin = new LoansPlugin(TestUserInterfaceService.Instance);
         var manager = new CatalogFeatureExtensionManager([plugin]);
         var menus = new MenuExtensionManager([plugin]);
         var toolbar = Assert.Single(manager.GetToolbars(menus));
@@ -238,7 +238,7 @@ public sealed class LoansPluginGatingTests
     [Fact]
     public void ContextMenuContributionsKeepTheLoansSubmenuAndLeaveMainMenuEmpty()
     {
-        var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
+        var plugin = new LoansPlugin(TestUserInterfaceService.Instance);
 
         Assert.Empty(plugin.MenuContributions);
         var contributions = plugin.ContextMenuContributions.OrderBy(item => item.Order).ToArray();

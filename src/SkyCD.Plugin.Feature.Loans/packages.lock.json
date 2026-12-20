@@ -23,7 +23,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.100, 3.0.0-alpha.100]",
         "resolved": "3.0.0-alpha.100",
-        "contentHash": "sUqiSsLY3d8q4kl2hgqiUoRC0t+CbbZJCn1ZkFAifEPtgt5pvGs946sFEuzW7IgWn6Wa2Wf8hSqLhI5I1mmT5Q=="
+        "contentHash": "F6G9ZowTaVEpl6QSxRVdUDJfazLLUe1bvC9Jkicf4yxLvJCjc/DVdKICvH3kOtZsCcVyvfmxx25e3F2Ahd7cYQ=="
       },
       "SkyCD.Text.Encodings": {
         "type": "Direct",

@@ -36,13 +36,13 @@ public sealed class LoansPlugin :
 {
     private readonly Func<string, string> getText;
 
-    private readonly IUserConfigurationService configuration;
+    private readonly IUserInterfaceService userInterface;
 
-    public LoansPlugin(IUserConfigurationService configuration,
+    public LoansPlugin(IUserInterfaceService userInterface,
         ITranslationService? registry = null, ICatalogCollection? catalog = null,
         IPluginDatabaseService? storage = null)
     {
-        this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+        this.userInterface = userInterface ?? throw new ArgumentNullException(nameof(userInterface));
         this.catalog = catalog;
         this.storage = storage;
         getText = registry is null ? key => LoansKeys.Text.Get(key) : registry.Get;
@@ -112,7 +112,7 @@ public sealed class LoansPlugin :
             }));
     }
 
-    private Task OpenContactsAsync() => configuration.OpenPageAsync(ContactsPageId);
+    private Task OpenContactsAsync() => userInterface.OpenPageAsync(ContactsPageId);
 
     /// <inheritdoc />
     public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
@@ -304,7 +304,7 @@ public sealed class LoansPlugin :
     {
         if (commandId == ContactsCommandId)
         {
-            await configuration.OpenPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
+            await userInterface.OpenPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
             return;
         }
 

@@ -31,7 +31,7 @@ internal static class LoansTestHost
     }
 
     internal static LoansPlugin CreatePlugin(OpenCatalogState state) =>
-        new(TestUserConfigurationService.Instance, catalog: new TestCatalog(state),
+        new(TestUserInterfaceService.Instance, catalog: new TestCatalog(state),
             storage: CreateStorage(state.Repository!));
 
     private static IPluginDatabaseService CreateStorage(CatalogDocumentRepository repository) =>
