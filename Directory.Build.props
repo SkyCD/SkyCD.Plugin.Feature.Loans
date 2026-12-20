@@ -2,7 +2,7 @@
     <PropertyGroup>
         <!-- Keep the assembly file name identical to the project name so it can never silently diverge. -->
         <AssemblyName>$(MSBuildProjectName)</AssemblyName>
-        <SkyCdSdkVersion>3.0.0-alpha.113</SkyCdSdkVersion>
+        <SkyCdSdkVersion>3.0.0-alpha.115</SkyCdSdkVersion>
         <SkyCdUiComponentsVersion>0.2.1</SkyCdUiComponentsVersion>
         <SkyCDHostRoot Condition="'$(SkyCDHostRoot)' == ''">$(MSBuildThisFileDirectory).host/SkyCD</SkyCDHostRoot>
         <!-- Emit packages.lock.json for every project so the Trivy license scan can read resolved dependencies. -->
