@@ -57,6 +57,7 @@ internal static class LoansTestHost
         {
             public string Id => state.Path ?? string.Empty;
             public ICatalogItemsCollection Items => this;
+
             public event EventHandler<CatalogItem>? Changed { add { } remove { } }
             public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
             public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -75,11 +76,7 @@ internal static class LoansTestHost
             public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
                 CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-            public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
-                CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-            public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
-                CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
             public void Dispose()
             {
