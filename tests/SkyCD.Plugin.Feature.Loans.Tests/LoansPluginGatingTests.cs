@@ -193,8 +193,8 @@ public sealed class LoansPluginGatingTests
     {
         var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
 
-        Assert.Empty(plugin.GetMenuContributions());
-        var contributions = plugin.GetContextMenuContributions().OrderBy(item => item.Order).ToArray();
+        Assert.Empty(plugin.MenuContributions);
+        var contributions = plugin.ContextMenuContributions.OrderBy(item => item.Order).ToArray();
         Assert.All(contributions, contribution => Assert.Equal("Loans", contribution.Location));
         Assert.Equal(
             ["skycd.loans.lend", "skycd.loans.return", "skycd.loans.edit", "skycd.loans.history",
