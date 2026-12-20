@@ -129,7 +129,7 @@ public sealed class LoansPlugin :
         IsLendable(entry) && Service()?.GetHistory(entry.Id).Any(loan => loan.IsActive) == true;
 
     /// <inheritdoc />
-    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry)
+    public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry)
     {
         if (Service() is not { } service)
         {
@@ -138,15 +138,7 @@ public sealed class LoansPlugin :
 
         return
         [
-            new(
-                DetailsTabKey,
-                getText(LoansKeys.Loans),
-                10,
-                () => new EntryDetailsTab(() =>
-                {
-                    var editor = new LoanDialogViewModel(service, entry.Id, Invalidate, OpenContactsAsync);
-                    return new LoanEditor { DataContext = editor };
-                }))
+            new LoanPropertiesTab(DetailsTabKey, getText(LoansKeys.Loans), service, entry.Id, Invalidate, OpenContactsAsync)
         ];
     }
 
