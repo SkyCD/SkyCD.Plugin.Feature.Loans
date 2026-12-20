@@ -31,7 +31,7 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// models, views and localization live in this assembly; the host only renders the contributions.
 /// </summary>
 public sealed class LoansPlugin :
-    IPluginCapability, IHasSecretProperties, ICatalogFeaturePluginCapability,
+    IPluginCapability, IHasSecretProperties, IProvidesCatalogItemDecorations, IProvidesDetailsColumns, IProvidesToolbar, IProvidesPropertiesTabs,
     IMenuPluginCapability, IPluginConfigurationCapability
 {
     private readonly Func<string, string> getText;
@@ -66,9 +66,6 @@ public sealed class LoansPlugin :
     private CatalogLoanService? cachedService;
 
     /// <inheritdoc />
-    public event EventHandler? DataChanged;
-
-    /// <inheritdoc />
     public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
     /// <inheritdoc />
@@ -80,7 +77,7 @@ public sealed class LoansPlugin :
     internal object CreateContactsContent() => Service() is { } service
         ? new ContactsView
         {
-            DataContext = new ContactsDialogViewModel(service, Invalidate,
+            DataContext = new ContactsDialogViewModel(service, confirmDelete:
                 async (title, question) => await CatalogQuestionDialog.AskAsync(title, question,
                     icon: QuestionIcon.Question) == SkyCD.UI.Dialogs.QuestionResult.Yes)
         }
@@ -138,7 +135,7 @@ public sealed class LoansPlugin :
 
         return
         [
-            new LoanPropertiesTab(DetailsTabKey, getText(LoansKeys.Loans), service, entry.Id, Invalidate, OpenContactsAsync)
+            new LoanPropertiesTab(DetailsTabKey, getText(LoansKeys.Loans), service, entry.Id, OpenContactsAsync)
         ];
     }
 
@@ -193,11 +190,7 @@ public sealed class LoansPlugin :
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 CanResize = false
             };
-            var editor = new LoanDialogViewModel(service, entry.Id, () =>
-            {
-                Invalidate();
-                window.Close(true);
-            }, OpenContactsAsync, isPopup: true, editLoan: isEdit ? active : null);
+            var editor = new LoanDialogViewModel(service, entry.Id, () => window.Close(true), OpenContactsAsync, isPopup: true, editLoan: isEdit ? active : null);
             window.Content = new LoanEditor { DataContext = editor };
             if (!await window.ShowDialog<bool>(owner))
             {
@@ -231,22 +224,10 @@ public sealed class LoansPlugin :
             throw new LoanEditException();
         }
 
-        var changed = false;
-        try
+        foreach (var loan in active)
         {
-            foreach (var loan in active)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                await service.ReturnAsync(loan.EntryId, loan.Id, today);
-                changed = true;
-            }
-        }
-        finally
-        {
-            if (changed)
-            {
-                Invalidate();
-            }
+            cancellationToken.ThrowIfCancellationRequested();
+            await service.ReturnAsync(loan.EntryId, loan.Id, today);
         }
         return true;
     }
@@ -287,11 +268,6 @@ public sealed class LoansPlugin :
 
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(LoansPlugin).Assembly, "SkyCD.Plugin.Feature.Loans.Translations.");
-
-    private void Invalidate()
-    {
-        DataChanged?.Invoke(this, EventArgs.Empty);
-    }
 
     private CatalogLoanService? Service() => catalog is null || storage is null
         ? null
