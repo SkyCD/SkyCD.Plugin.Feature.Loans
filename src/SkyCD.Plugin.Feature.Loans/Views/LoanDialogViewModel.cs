@@ -15,11 +15,11 @@ public sealed partial class LoanDialogViewModel : ObservableObject
 {
     private readonly CatalogLoanService service;
     private readonly string entryId;
-    private readonly Action onChanged;
+    private readonly Action? onChanged;
     private readonly Func<Task>? openContactsAsync;
     private readonly LoanDocument? editLoan;
 
-    public LoanDialogViewModel(CatalogLoanService service, string entryId, Action onChanged,
+    public LoanDialogViewModel(CatalogLoanService service, string entryId, Action? onChanged,
         Func<Task>? openContactsAsync = null, bool isPopup = false, LoanDocument? editLoan = null)
     {
         this.service = service;
@@ -117,7 +117,7 @@ public sealed partial class LoanDialogViewModel : ObservableObject
         {
             await action();
             Reload();
-            onChanged();
+            onChanged?.Invoke();
         }
         catch (LoanEditException)
         {

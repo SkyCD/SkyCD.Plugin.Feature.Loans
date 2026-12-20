@@ -5,13 +5,13 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Plugin.Feature.Loans.Views;
 
-internal sealed class LoanPropertiesTabInstance(CatalogLoanService service, string entryId, Action invalidate,
+internal sealed class LoanPropertiesTabInstance(CatalogLoanService service, string entryId,
     Func<Task> openContactsAsync) : ICatalogItemPropertiesTabInstance
 {
     private LoanEditor? editor;
 
     public object Content => editor ??= new LoanEditor
     {
-        DataContext = new LoanDialogViewModel(service, entryId, invalidate, openContactsAsync)
+        DataContext = new LoanDialogViewModel(service, entryId, null, openContactsAsync)
     };
 }
