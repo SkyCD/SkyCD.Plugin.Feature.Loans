@@ -72,47 +72,25 @@ public sealed class LoansPlugin :
     public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
     /// <inheritdoc />
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-        [new(ContactsPageId, getText(LoansKeys.Contacts), Order: -30)];
+    public IReadOnlyDictionary<string, IPluginConfigurationPage> ConfigurationPages =>
+        new Dictionary<string, IPluginConfigurationPage> { [ContactsPageId] = new Configuration.ContactsConfigurationPage(this) };
 
-    /// <inheritdoc />
-    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!request.ConfigurationId.Equals(ContactsPageId, StringComparison.OrdinalIgnoreCase))
+    internal string ContactsTitle => getText(LoansKeys.Contacts);
+
+    internal object CreateContactsContent() => Service() is { } service
+        ? new ContactsView
         {
-            return Task.FromResult(new PluginConfigurationPage(
-                () => new ConfigurationMessageView { Text = $"Unsupported configuration '{request.ConfigurationId}'." },
-                _ => Task.FromResult(new PluginConfigurationResult
-                {
-                    Success = false,
-                    Error = $"Unsupported configuration '{request.ConfigurationId}'."
-                })));
+            DataContext = new ContactsDialogViewModel(service, Invalidate,
+                async (title, question) => await CatalogQuestionDialog.AskAsync(title, question,
+                    icon: QuestionIcon.Question) == SkyCD.UI.Dialogs.QuestionResult.Yes)
         }
+        : new ConfigurationMessageView { Text = getText(LoansKeys.ContactsRequireCatalog) };
 
-        return Task.FromResult(new PluginConfigurationPage(
-            () => Service() is { } service
-                ? new ContactsView
-                {
-                    DataContext = new ContactsDialogViewModel(service, Invalidate,
-                        async (title, question) => await CatalogQuestionDialog.AskAsync(title, question,
-                            icon: QuestionIcon.Question) == SkyCD.UI.Dialogs.QuestionResult.Yes)
-                }
-                : new ConfigurationMessageView { Text = getText(LoansKeys.ContactsRequireCatalog) },
-            token =>
-            {
-                token.ThrowIfCancellationRequested();
-                return Task.FromResult(new PluginConfigurationResult
-                {
-                    Success = true,
-                    Settings = request.CurrentSettings
-                });
-            }));
-    }
+    private Task OpenContactsAsync() => OpenContactsAsync(CancellationToken.None);
 
-    private Task OpenContactsAsync() => userInterface.OpenOptionsPageAsync(ContactsPageId);
+    internal Task OpenContactsAsync(CancellationToken cancellationToken) =>
+        userInterface.AvailableConfigurationPages.TryGetValue($"plugin:{PluginId}/{ContactsPageId}", out var page)
+            ? page.OpenAsync(cancellationToken) : Task.CompletedTask;
 
     /// <inheritdoc />
     public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
@@ -151,7 +129,7 @@ public sealed class LoansPlugin :
         IsLendable(entry) && Service()?.GetHistory(entry.Id).Any(loan => loan.IsActive) == true;
 
     /// <inheritdoc />
-    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry)
+    public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry)
     {
         if (Service() is not { } service)
         {
@@ -160,15 +138,7 @@ public sealed class LoansPlugin :
 
         return
         [
-            new(
-                DetailsTabKey,
-                getText(LoansKeys.Loans),
-                10,
-                () => new EntryDetailsTab(() =>
-                {
-                    var editor = new LoanDialogViewModel(service, entry.Id, Invalidate, OpenContactsAsync);
-                    return new LoanEditor { DataContext = editor };
-                }))
+            new LoanPropertiesTab(DetailsTabKey, getText(LoansKeys.Loans), service, entry.Id, Invalidate, OpenContactsAsync)
         ];
     }
 
@@ -304,7 +274,7 @@ public sealed class LoansPlugin :
     {
         if (commandId == ContactsCommandId)
         {
-            await userInterface.OpenOptionsPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
+            await OpenContactsAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
 

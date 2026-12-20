@@ -20,13 +20,13 @@ public sealed class CatalogLoanService
 {
     internal const string HistoryProperty = "loan_history";
     private readonly ICatalogCollection catalog;
-    private readonly LoanRecordStore<BorrowerDocument> borrowers;
+    private readonly IPluginCollection<BorrowerDocument, string> borrowers;
     private readonly object contactsGate = new();
 
     public CatalogLoanService(ICatalogCollection catalog, IPluginDatabaseService storage)
     {
         this.catalog = catalog;
-        borrowers = new(storage.OpenCollection("borrowers"));
+        borrowers = storage.GetCollection<BorrowerDocument, string>("borrowers");
     }
 
     private LoanDocument[] ReadAllLoans()
@@ -77,7 +77,7 @@ public sealed class CatalogLoanService
         CancellationToken cancellationToken = default)
     {
         var details = history.ToDictionary(loan => loan.Id,
-            loan => new LoanDetails(loan.Note, borrowers.Get(loan.BorrowerId)?.Name ?? loan.BorrowerName),
+            loan => new LoanDetails(loan.Note, borrowers.FindById(loan.BorrowerId)?.Name ?? loan.BorrowerName),
             StringComparer.Ordinal);
         var value = JsonSerializer.SerializeToElement(new LoanHistory(history, details), JsonSerializerOptions.Web);
         using var repository = catalog.Active;
@@ -90,17 +90,17 @@ public sealed class CatalogLoanService
         }
     }
 
-    public IReadOnlyList<BorrowerDocument> GetBorrowers() => borrowers.GetAll()
+    public IReadOnlyList<BorrowerDocument> GetBorrowers() => borrowers.AsEnumerable()
         .Where(contact => !contact.IsArchived)
         .OrderBy(contact => contact.Name, StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
     public IReadOnlyList<BorrowerDocument> GetContacts() => GetBorrowers();
 
-    public BorrowerDocument? GetContact(string id) => borrowers.Get(id) is { IsArchived: false } contact ? contact : null;
+    public BorrowerDocument? GetContact(string id) => borrowers.FindById(id) is { IsArchived: false } contact ? contact : null;
 
     internal string GetBorrowerName(LoanDocument loan) =>
-        borrowers.Get(loan.BorrowerId)?.Name ?? loan.BorrowerName ?? string.Empty;
+        borrowers.FindById(loan.BorrowerId)?.Name ?? loan.BorrowerName ?? string.Empty;
 
     public bool IsContactInUse(string contactId) => ReadAllLoans()
         .Any(loan => string.Equals(loan.BorrowerId, contactId, StringComparison.Ordinal));
@@ -130,7 +130,7 @@ public sealed class CatalogLoanService
         lock (contactsGate)
         {
             var name = contact.Name.Trim();
-            if (string.IsNullOrWhiteSpace(contact.Id) || name.Length == 0 || borrowers.Get(contact.Id) is not null ||
+            if (string.IsNullOrWhiteSpace(contact.Id) || name.Length == 0 || borrowers.FindById(contact.Id) is not null ||
                 GetBorrowers().Any(other => string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
                 throw new ContactEditException();
@@ -138,7 +138,7 @@ public sealed class CatalogLoanService
 
             contact.Name = name;
             TrimFields(contact);
-            borrowers.Save(contact.Id, contact);
+            borrowers[contact.Id] = contact;
         }
     }
 
@@ -147,7 +147,7 @@ public sealed class CatalogLoanService
         lock (contactsGate)
         {
             var name = contact.Name.Trim();
-            if (string.IsNullOrWhiteSpace(contact.Id) || name.Length == 0 || borrowers.Get(contact.Id) is null ||
+            if (string.IsNullOrWhiteSpace(contact.Id) || name.Length == 0 || borrowers.FindById(contact.Id) is null ||
                 GetBorrowers().Any(other =>
                     other.Id != contact.Id && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
@@ -156,7 +156,7 @@ public sealed class CatalogLoanService
 
             contact.Name = name;
             TrimFields(contact);
-            borrowers.Save(contact.Id, contact);
+            borrowers[contact.Id] = contact;
         }
     }
 
@@ -170,7 +170,7 @@ public sealed class CatalogLoanService
             }
 
             // Catalogs on disk may still contain this ID. Keep the name so old history remains readable.
-            borrowers.Save(id, new BorrowerDocument { Id = id, Name = contact.Name, IsArchived = true });
+            borrowers[id] = new BorrowerDocument { Id = id, Name = contact.Name, IsArchived = true };
         }
     }
 
@@ -194,14 +194,14 @@ public sealed class CatalogLoanService
                 var match = FindContact(existing, contact);
                 if (match is null)
                 {
-                    borrowers.Save(contact.Id, contact);
+                    borrowers[contact.Id] = contact;
                     existing.Add(contact);
                     added++;
                     continue;
                 }
 
                 MergeContact(match, contact);
-                borrowers.Save(match.Id, match);
+                borrowers[match.Id] = match;
                 updated++;
             }
         }
@@ -224,7 +224,7 @@ public sealed class CatalogLoanService
 
     public IReadOnlyDictionary<string, (string Borrower, bool Overdue)> GetActiveLoans(DateOnly today)
     {
-        var names = borrowers.GetAll().ToDictionary(contact => contact.Id, contact => contact.Name, StringComparer.Ordinal);
+        var names = borrowers.AsEnumerable().ToDictionary(contact => contact.Id, contact => contact.Name, StringComparer.Ordinal);
         return ReadAllLoans().Where(loan => loan.IsActive)
             .GroupBy(loan => loan.EntryId, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group =>

@@ -39,6 +39,7 @@ internal static class LoansTestHost
 
     private sealed class TestCatalog(OpenCatalogState state) : ICatalogCollection
     {
+        public event EventHandler<ICatalog>? Changed { add { } remove { } }
         public ICatalog Active => new TestCatalogRepository(state);
         public ICatalog? FindById(string id) => id == Active.Id ? Active : null;
         public Type ElementType => typeof(ICatalog);
@@ -56,6 +57,7 @@ internal static class LoansTestHost
         {
             public string Id => state.Path ?? string.Empty;
             public ICatalogItemsCollection Items => this;
+            public event EventHandler<CatalogItem>? Changed { add { } remove { } }
             public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
             public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
             public Type ElementType => typeof(CatalogItem);
