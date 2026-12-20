@@ -142,11 +142,7 @@ public sealed class LoansPlugin :
                 DetailsTabKey,
                 getText(LoansKeys.Loans),
                 10,
-                () => new EntryDetailsTab(() =>
-                {
-                    var editor = new LoanDialogViewModel(service, entry.Id, Invalidate, OpenContactsAsync);
-                    return new LoanEditor { DataContext = editor };
-                }))
+                () => new LoanPropertiesTab(service, entry.Id, Invalidate, OpenContactsAsync))
         ];
     }
 
