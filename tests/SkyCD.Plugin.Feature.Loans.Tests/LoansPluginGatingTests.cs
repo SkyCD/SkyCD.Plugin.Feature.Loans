@@ -70,6 +70,45 @@ public sealed class LoansPluginGatingTests
     }
 
     [Fact]
+    public async Task DecorationsPreserveLoanMetadataForEachSupportedItem()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = OpenDatabase(workspace.Root);
+        var repository = OpenCatalog(database);
+        repository.Save("normal", new CatalogDocument { Id = "normal", Name = "Normal" });
+        repository.Save("overdue", new CatalogDocument { Id = "overdue", Name = "Overdue" });
+        var service = LoansTestHost.OpenService(repository);
+        var alice = service.CreateContact("Alice");
+        var bob = service.CreateContact("Bob");
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        await service.LendAsync("normal", alice.Id, today, null, null);
+        await service.LendAsync("overdue", bob.Id, today.AddDays(-2), today.AddDays(-1), null);
+
+        var features = new CatalogFeatureExtensionManager([LoansTestHost.CreatePlugin(CreateProvider(repository))]);
+        CatalogItem Project(string id) => new(id, id, CatalogItemKind.Media)
+        {
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(repository.Get(id)!.Properties)
+        };
+
+        var decorations = features.GetDecorations([Project("normal"), Project("overdue"), Entry]);
+
+        Assert.Collection(decorations,
+            normal =>
+            {
+                Assert.Equal("Alice", normal.Tooltip);
+                Assert.False(normal.Attention);
+                Assert.Equal("↗", normal.BadgeIcon);
+            },
+            overdue =>
+            {
+                Assert.Equal("Bob", overdue.Tooltip);
+                Assert.True(overdue.Attention);
+                Assert.Equal("↗", overdue.BadgeIcon);
+            });
+        Assert.NotEqual(decorations[0].BadgeText, decorations[1].BadgeText);
+    }
+
+    [Fact]
     public async Task EnabledPluginCreatesLoansAndRestoresSurfacesAfterReEnable()
     {
         using var workspace = new TestWorkspace();

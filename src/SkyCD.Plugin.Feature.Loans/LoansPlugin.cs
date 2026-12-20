@@ -115,29 +115,8 @@ public sealed class LoansPlugin :
     private Task OpenContactsAsync() => configuration.OpenPageAsync(ContactsPageId);
 
     /// <inheritdoc />
-    public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries)
-    {
-        var service = Service();
-        if (service is null)
-        {
-            return [];
-        }
-
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var decorations = new List<EntryDecoration>();
-        foreach (var entry in entries)
-        {
-            if (GetActiveLoan(entry) is { } loan)
-            {
-                var overdue = loan.IsOverdue(today);
-                decorations.Add(new EntryDecoration(entry.Id,
-                    getText(overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge), "↗",
-                    service.GetBorrowerName(loan), overdue));
-            }
-        }
-
-        return decorations;
-    }
+    public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
+        Service() is { } service ? [new LoanDecoration(GetActiveLoan, service, getText)] : [];
 
     private static LoanDocument? GetActiveLoan(CatalogItem entry) =>
         CatalogLoanService.ReadHistory(entry).Where(loan => loan.IsActive)
