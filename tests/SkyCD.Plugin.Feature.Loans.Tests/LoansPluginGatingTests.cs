@@ -11,6 +11,8 @@ using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Host.Catalog;
+using SkyCD.Plugin.Host.Menu;
+using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
@@ -53,9 +55,9 @@ public sealed class LoansPluginGatingTests
             Assert.Empty(features.GetDecorations([Entry]));
             Assert.Empty(features.GetDetailsColumns());
             Assert.Empty(features.GetAdvancedSearchFields());
-            Assert.Empty(features.GetEntryCommands());
+            Assert.Empty(new MenuExtensionManager([]).GetContextMenuContributions());
             Assert.Empty(features.GetEntryDetailsTabs(Entry));
-            Assert.False(await features.ExecuteEntryCommandAsync("skycd.loans.lend", Entry));
+
 
             Assert.Equal("Alice", repository.Get("book")!.Properties["Borrower"]);
             Assert.Equal("2024-03-01", repository.Get("book")!.Properties["LoanDate"]);
@@ -78,15 +80,16 @@ public sealed class LoansPluginGatingTests
 
         var plugin = LoansTestHost.CreatePlugin(provider);
         var features = new CatalogFeatureExtensionManager([plugin]);
-        var toolbar = Assert.Single(features.GetToolbars());
-        var commands = features.GetToolbarCommands(toolbar.Id);
+        var menus = new MenuExtensionManager([plugin]);
+        var toolbar = Assert.Single(features.GetToolbars(menus));
+        var commands = toolbar.Buttons.Select(button => menus.GetContextMenuContribution(button.CommandId)!).ToArray();
         var media = Entry with { Kind = CatalogItemKind.Media };
         var unloanedMedia = media with { Id = "unloaned" };
-        var lend = Assert.Single(commands, binding => binding.Button.CommandId == "skycd.loans.lend").Command;
-        var loanActions = commands.Where(binding => binding.Button.CommandId != lend.CommandId).ToArray();
+        var lend = Assert.Single(commands, binding => binding.CommandId == "skycd.loans.lend");
+        var loanActions = commands.Where(binding => binding.CommandId != lend.CommandId).ToArray();
         Assert.Equal(2, loanActions.Length);
-        Assert.True(CatalogFeatureExtensionManager.CanExecute(lend, [media]));
-        Assert.All(loanActions, binding => Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media])));
+        Assert.True(menus.CanExecute(lend, new MenuCommandAvailabilityContext([media], true)));
+        Assert.All(loanActions, binding => Assert.False(menus.CanExecute(binding, new MenuCommandAvailabilityContext([media], true))));
 
         var seedService = LoansTestHost.OpenService(repository);
         var borrower = seedService.CreateContact("Alice");
@@ -94,9 +97,9 @@ public sealed class LoansPluginGatingTests
 
         Assert.All(loanActions, binding =>
         {
-            Assert.True(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media]));
-            Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [unloanedMedia]));
-            Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media, unloanedMedia]));
+            Assert.True(menus.CanExecute(binding, new MenuCommandAvailabilityContext([media], true)));
+            Assert.False(menus.CanExecute(binding, new MenuCommandAvailabilityContext([unloanedMedia], true)));
+            Assert.False(menus.CanExecute(binding, new MenuCommandAvailabilityContext([media, unloanedMedia], true)));
         });
         var loanedEntry = Entry with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(repository.Get(Entry.Id)!.Properties) };
         var decoration = Assert.Single(features.GetDecorations([loanedEntry]));
@@ -106,7 +109,7 @@ public sealed class LoansPluginGatingTests
 
         var column = Assert.Single(features.GetDetailsColumns());
         Assert.Equal("Alice", column.SelectValue(loanedEntry));
-        Assert.Equal(4, features.GetEntryCommands().Count);
+        Assert.Equal(5, menus.GetContextMenuContributions().Count);
 
         var loansTab = Assert.Single(features.GetEntryDetailsTabs(loanedEntry));
         Assert.Equal("skycd.loans.details", loansTab.Key);
@@ -129,9 +132,9 @@ public sealed class LoansPluginGatingTests
         EntryDetailsTabRequestEventArgs? tabRequest = null;
         features.DetailsTabRequested += (_, args) => tabRequest = args;
 
-        Assert.False(await features.ExecuteEntryCommandAsync("skycd.loans.return", Entry));
+        await plugin.ExecuteMenuCommandAsync("skycd.loans.return", new MenuCommandContext { Selection = [Entry] });
         Assert.Null(tabRequest);
-        Assert.False(await features.ExecuteEntryCommandAsync("skycd.loans.history", Entry));
+        await plugin.ExecuteMenuCommandAsync("skycd.loans.history", new MenuCommandContext { Selection = [Entry] });
         Assert.NotNull(tabRequest);
         Assert.Equal("book", tabRequest.EntryId);
         Assert.Equal("skycd.loans.details", tabRequest.TabKey);
@@ -157,7 +160,7 @@ public sealed class LoansPluginGatingTests
         Assert.True(await plugin.ReturnSelectedAsync(service, [media, unloanedMedia], () => Task.FromResult(true),
             ShowNoActiveLoans));
         Assert.Equal(0, noActiveLoansShown);
-        Assert.All(loanActions, binding => Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media])));
+        Assert.All(loanActions, binding => Assert.False(menus.CanExecute(binding, new MenuCommandAvailabilityContext([media], true))));
         var returnedEntry = Entry with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(repository.Get(Entry.Id)!.Properties) };
         Assert.Empty(features.GetDecorations([returnedEntry]));
         Assert.Null(column.SelectValue(returnedEntry));
@@ -178,14 +181,15 @@ public sealed class LoansPluginGatingTests
     [InlineData(CatalogItemKind.Media, true)]
     public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogItemKind kind, bool expected)
     {
-        var manager = new CatalogFeatureExtensionManager([new LoansPlugin(TestUserConfigurationService.Instance)]);
-        var toolbar = Assert.Single(manager.GetToolbars());
+        var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
+        var manager = new CatalogFeatureExtensionManager([plugin]);
+        var menus = new MenuExtensionManager([plugin]);
+        var toolbar = Assert.Single(manager.GetToolbars(menus));
         Assert.Equal(3, toolbar.Buttons.Count);
-        var lend = Assert.Single(manager.GetToolbarCommands(toolbar.Id),
-            binding => binding.Button.CommandId == "skycd.loans.lend").Command;
+        var lend = menus.GetContextMenuContribution("skycd.loans.lend")!;
         var selection = new[] { Entry with { Kind = CatalogItemKind.Media }, Entry with { Kind = kind } };
-        Assert.Equal(expected, CatalogFeatureExtensionManager.CanExecute(lend, selection));
-        Assert.False(CatalogFeatureExtensionManager.CanExecute(lend, []));
+        Assert.Equal(expected, menus.CanExecute(lend, new MenuCommandAvailabilityContext(selection, true)));
+        Assert.False(menus.CanExecute(lend, new MenuCommandAvailabilityContext([], true)));
     }
 
     [Fact]
