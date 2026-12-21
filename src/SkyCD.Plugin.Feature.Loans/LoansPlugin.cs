@@ -110,13 +110,16 @@ public sealed class LoansPlugin :
     internal string? GetBorrowerName(CatalogItem entry) =>
         GetActiveLoan(entry) is { } loan ? Service()?.GetBorrowerName(loan) : null;
 
-    public IReadOnlyList<ToolbarContribution> Toolbars =>
+    public IReadOnlyList<IToolbar> Toolbars =>
     [
-        new("skycd.loans.lending", getText(LoansKeys.Lending), 50,
+        new PluginToolbar("skycd.loans.lending", getText(LoansKeys.Lending), 50,
         [
-            new(LendCommandId, "ToolbarIcon.AddItem") { Label = getText(LoansKeys.ToolbarLend) },
-            new(ReturnCommandId, "ToolbarIcon.Undo") { Label = getText(LoansKeys.ToolbarReturn) },
-            new(EditCommandId, "ToolbarIcon.Properties") { Label = getText(LoansKeys.ToolbarEdit) }
+            CreateLoanItem(LendCommandId, getText(LoansKeys.ToolbarLend), selection => selection.Count > 0 && selection.All(IsLendable)) with
+            { Icon = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><path fill=\"#5487ac\" fill-rule=\"evenodd\" d=\"M7,0.5 L8,0.5 L8,15.5 L7,15.5 Z M0.5,7 L15.5,7 L15.5,8 L0.5,8 Z\"/></svg>"u8.ToArray() },
+            CreateLoanItem(ReturnCommandId, getText(LoansKeys.ToolbarReturn), selection => selection.Count > 0 && selection.All(HasActiveLoan)) with
+            { Icon = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><path fill=\"#5487ac\" fill-rule=\"evenodd\" d=\"M0.5,7.5 L5.5,3.5 L5.5,6 L9.5,6 A5,5 0 0 1 14.5,11 L14.5,14.5 L12.5,14.5 L12.5,11 A3,3 0 0 0 9.5,8 L5.5,8 L5.5,11.5 Z\"/></svg>"u8.ToArray() },
+            CreateLoanItem(EditCommandId, getText(LoansKeys.ToolbarEdit), selection => selection.Count > 0 && selection.All(HasActiveLoan)) with
+            { Icon = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><path fill=\"#5487ac\" fill-rule=\"evenodd\" d=\"M0.5,2.5 L15.5,2.5 L15.5,13.5 L0.5,13.5 Z M1.5,3.5 L1.5,12.5 L14.5,12.5 L14.5,3.5 Z M3.5,5.5 L7,5.5 L7,10.5 L3.5,10.5 Z M8.5,5.5 L12.5,5.5 L12.5,7 L8.5,7 Z M8.5,8 L12.5,8 L12.5,9.5 L8.5,9.5\"/></svg>"u8.ToArray() }
         ])
     ];
 
