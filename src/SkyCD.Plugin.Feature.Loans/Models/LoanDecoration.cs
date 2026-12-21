@@ -1,6 +1,6 @@
 using System;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.UI.Catalog.Decorations;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Plugin.Feature.Loans.Models;
 
