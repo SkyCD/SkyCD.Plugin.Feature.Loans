@@ -233,38 +233,30 @@ public sealed class LoansPlugin :
     }
 
     /// <inheritdoc />
-    public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
 
     /// <inheritdoc />
-    public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
+    public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions =>
     [
-        new(LendCommandId, getText(LoansKeys.MarkLent), "Loans", 10)
-        { CanExecute = context => context.Selection.Count > 0 && context.Selection.All(IsLendable) },
-        new(ReturnCommandId, getText(LoansKeys.MarkReturned), "Loans", 20)
-        { CanExecute = context => context.Selection.Count > 0 && context.Selection.All(HasActiveLoan) },
-        new(EditCommandId, getText(LoansKeys.EditLending), "Loans", 25)
-        { CanExecute = context => context.Selection.Count > 0 && context.Selection.All(HasActiveLoan) },
-        new(HistoryCommandId, getText(LoansKeys.LoanHistory), "Loans", 30)
-        { CanExecute = context => context.Selection.Count > 0 },
-        new(ContactsCommandId, getText(LoansKeys.ManageContacts), "Loans", 40)
+        new PluginMenuItem("skycd.loans.menu", getText(LoansKeys.Loans), Order: 10)
+        {
+            Submenus =
+            [
+                CreateLoanItem(LendCommandId, getText(LoansKeys.MarkLent), selection => selection.Count > 0 && selection.All(IsLendable)),
+                CreateLoanItem(ReturnCommandId, getText(LoansKeys.MarkReturned), selection => selection.Count > 0 && selection.All(HasActiveLoan)),
+                CreateLoanItem(EditCommandId, getText(LoansKeys.EditLending), selection => selection.Count > 0 && selection.All(HasActiveLoan)),
+                CreateLoanItem(HistoryCommandId, getText(LoansKeys.LoanHistory), selection => selection.Count > 0),
+                new PluginMenuItem(ContactsCommandId, getText(LoansKeys.ManageContacts)) { Run = (_, _, token) => OpenContactsAsync(token) }
+            ]
+        }
     ];
 
-    /// <inheritdoc />
-    public async Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-        CancellationToken cancellationToken = default)
-    {
-        if (commandId == ContactsCommandId)
+    private PluginMenuItem CreateLoanItem(string id, string title, Func<IReadOnlyCollection<CatalogItem>, bool> enabled) =>
+        new(id, title)
         {
-            await OpenContactsAsync(cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        var contribution = ContextMenuContributions.FirstOrDefault(item => item.CommandId == commandId);
-        if (contribution?.CanExecute?.Invoke(new MenuCommandAvailabilityContext(context.Selection, true)) == true)
-        {
-            await ExecuteLoanActionAsync(commandId, context.Selection, cancellationToken);
-        }
-    }
+            Enabled = (_, selection) => Task.FromResult(enabled(selection)),
+            Run = async (_, selection, token) => { if (enabled(selection)) await ExecuteLoanActionAsync(id, selection.ToArray(), token); }
+        };
 
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(LoansPlugin).Assembly, "SkyCD.Plugin.Feature.Loans.Translations.");
