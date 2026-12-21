@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Catalog.Exceptions;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.UI.Catalog.Columns;
+using SkyCD.SDK.UI.Catalog.Columns.Exceptions;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Plugin.Feature.Loans.Models;
 

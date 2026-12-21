@@ -1,6 +1,6 @@
 using System;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -8,14 +8,18 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Toolbars;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.Plugins;
+using SkyCD.SDK.UI.Catalog.Columns;
+using SkyCD.SDK.UI.Catalog.Decorations;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.UI.Toolbars;
+using SkyCD.SDK.UI.Menu;
+using SkyCD.SDK.Database.PluginData;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.UI.Dialogs;
 using SkyCD.Plugin.Feature.Loans.Exceptions;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
@@ -31,7 +35,7 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// models, views and localization live in this assembly; the host only renders the contributions.
 /// </summary>
 public sealed class LoansPlugin :
-    IPluginCapability, IHasSecretProperties, IProvidesCatalogItemDecorations, IProvidesDetailsColumns, IProvidesToolbar, IProvidesPropertiesTabs,
+    IPluginCapability, IHasSecretProperties, ICatalogItemDecorationsCapability, IDetailsColumnsCapability, IToolbarCapability, IPropertiesTabsCapability,
     IMenuPluginCapability, IPluginConfigurationCapability
 {
     private readonly Func<string, string> getText;

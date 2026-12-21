@@ -21,9 +21,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.120, 3.0.0-alpha.120]",
-        "resolved": "3.0.0-alpha.120",
-        "contentHash": "8gAOph5eQs1vAX8Mcb3ZrnT7iMxAtocaGXjWitBSENaOvakuP9biS3Qrf3gR19UsskdOss6RVsOPFUH7NEm/iA==",
+        "requested": "[3.0.0-alpha.121, 3.0.0-alpha.121]",
+        "resolved": "3.0.0-alpha.121",
+        "contentHash": "wIxbRVXiC4C28ZW//QbGL0oFPTgOfb25r0WEqaK1oh4VOia5UNgFKgGJWy/GsBcOpJVIn1WVTH5RrcYA27phNg==",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
           "SkyCD.IO.FileSystem": "[1.4.0, 2.0.0)"

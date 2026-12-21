@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using SkyCD.SDK.Capabilities.Toolbars;
+using SkyCD.SDK.UI.Toolbars;
 
 namespace SkyCD.Plugin.Feature.Loans.Models;
 

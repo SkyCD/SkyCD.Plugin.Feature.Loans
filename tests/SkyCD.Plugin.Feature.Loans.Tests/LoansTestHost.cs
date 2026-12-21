@@ -1,6 +1,6 @@
 using System;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,9 +14,9 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Extensions;
+
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.Database.Catalog.Queries;
 using SkyCD.TestSupport;
 
 namespace SkyCD.Plugin.Feature.Loans.Tests;
@@ -51,7 +51,7 @@ internal static class LoansTestHost
         public ICatalog CreateTemporary() => throw new NotSupportedException();
 
         private static CatalogItem Project(SkyCD.Documents.CatalogDocument entry) =>
-            new(entry.Id, entry.Name, CatalogItemKind.Media) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(entry.Properties) };
+            new(entry.Id, entry.Name, CatalogItemKind.Media) { Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(entry.Properties) };
 
         private sealed class TestCatalogRepository(OpenCatalogState state) : ICatalog, ICatalogItemsCollection
         {
@@ -59,7 +59,7 @@ internal static class LoansTestHost
             public ICatalogItemsCollection Items => this;
 
             public event EventHandler<CatalogItem>? Changed { add { } remove { } }
-            public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
+            public SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection Properties { get; } = new();
             public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
             public Type ElementType => typeof(CatalogItem);
             public Expression Expression => QueryDocuments().Expression;

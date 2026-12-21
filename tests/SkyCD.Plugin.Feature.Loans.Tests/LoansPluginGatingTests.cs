@@ -1,6 +1,6 @@
 using SkyCD.Testing;
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,12 +9,13 @@ using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Catalog.Exceptions;
+using SkyCD.SDK.UI.Catalog.Columns;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
+using SkyCD.SDK.UI.Catalog.Columns.Exceptions;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
@@ -28,7 +29,7 @@ public sealed class LoansPluginGatingTests
     {
         Path = @"C:\catalog\book",
         Size = 42,
-        Properties = new SkyCD.SDK.Properties.PropertiesCollection
+        Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
         {
             ["Borrower"] = "Alice",
             ["LoanDate"] = "2024-03-01"
@@ -88,7 +89,7 @@ public sealed class LoansPluginGatingTests
         var features = new CatalogFeatureExtensionManager([LoansTestHost.CreatePlugin(CreateProvider(repository))]);
         CatalogItem Project(string id) => new(id, id, CatalogItemKind.Media)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(repository.Get(id)!.Properties)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(repository.Get(id)!.Properties)
         };
 
         var decorations = features.GetDecorations([Project("normal"), Project("overdue"), Entry]);
@@ -141,7 +142,7 @@ public sealed class LoansPluginGatingTests
             Assert.False(await binding.IsEnabledAsync(new InMemoryCatalogRepository(), [unloanedMedia]));
             Assert.False(await binding.IsEnabledAsync(new InMemoryCatalogRepository(), [media, unloanedMedia]));
         }
-        var loanedEntry = Entry with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(repository.Get(Entry.Id)!.Properties) };
+        var loanedEntry = Entry with { Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(repository.Get(Entry.Id)!.Properties) };
         var decoration = Assert.Single(features.GetDecorations([loanedEntry]));
         Assert.Equal("book", decoration.EntryId);
         Assert.False(decoration.Attention);
@@ -205,7 +206,7 @@ public sealed class LoansPluginGatingTests
             ShowNoActiveLoans));
         Assert.Equal(0, noActiveLoansShown);
         foreach (var binding in loanActions) Assert.False(await binding.IsEnabledAsync(new InMemoryCatalogRepository(), [media]));
-        var returnedEntry = Entry with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(repository.Get(Entry.Id)!.Properties) };
+        var returnedEntry = Entry with { Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(repository.Get(Entry.Id)!.Properties) };
         Assert.Empty(features.GetDecorations([returnedEntry]));
         Assert.Null(column.GetValue(returnedEntry));
 

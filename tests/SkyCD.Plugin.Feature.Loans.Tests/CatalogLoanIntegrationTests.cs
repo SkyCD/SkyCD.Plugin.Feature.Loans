@@ -12,7 +12,7 @@ using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Parsing;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.Presentation.Staging;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using SkyCD.TestSupport;
 using Xunit;
 using CblDatabase = Couchbase.Lite.Database;

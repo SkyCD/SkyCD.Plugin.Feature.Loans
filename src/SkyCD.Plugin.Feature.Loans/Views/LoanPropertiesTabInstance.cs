@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.Loans.Models;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
 
 namespace SkyCD.Plugin.Feature.Loans.Views;
 
