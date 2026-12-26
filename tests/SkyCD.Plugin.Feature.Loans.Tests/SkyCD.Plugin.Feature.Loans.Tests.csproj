@@ -9,16 +9,15 @@
         <PackageReference Include="SkyCD.Testing" Version="[3.0.0-alpha.10]" />
         <PackageReference Include="coverlet.collector" Version="10.1.0"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0"/>
-        <PackageReference Include="YamlDotNet" Version="18.1.0"/>
+        <PackageReference Include="YamlDotNet" Version="18.1.2"/>
         <PackageReference Include="xunit" Version="2.9.3"/>
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
-        <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj"/>
         <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.1]" />
-        <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.Documents\SkyCD.Documents.csproj"/>
-        <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.Presentation\SkyCD.Presentation.csproj"/>
+        <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.Core/SkyCD.Core.csproj"/>
+        <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.App/SkyCD.App.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Feature.Loans\SkyCD.Plugin.Feature.Loans.csproj"/>
         <ProjectReference Include="$(SkyCDHostRoot)/tests/SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>
