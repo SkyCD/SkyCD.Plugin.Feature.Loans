@@ -12,6 +12,7 @@ using Couchbase.Lite;
 using SkyCD.Core.Storage;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Presentation.Catalog;
 

@@ -9,6 +9,7 @@ using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.SDK.UI.Catalog.Columns;
 using SkyCD.SDK.UI.Catalog.PropertiesTabs;
 using SkyCD.SDK.UI.Catalog.Columns.Exceptions;
