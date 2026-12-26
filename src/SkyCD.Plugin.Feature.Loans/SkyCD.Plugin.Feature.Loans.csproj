@@ -6,7 +6,7 @@
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
         <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackPluginRuntimeFiles</TargetsForTfmSpecificContentInPackage>
         <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
-        <Version>0.1.8</Version>
+        <Version>0.1.9</Version>
         <RepositoryUrl>https://github.com/SkyCD/SkyCD.Plugin.Feature.Loans</RepositoryUrl>
         <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
         <PackageLicenseFile>LICENSE</PackageLicenseFile>
@@ -37,6 +37,10 @@
     </ItemGroup>
     <Target Name="PackPluginRuntimeFiles">
         <ItemGroup>
+            <TfmSpecificPackageFile Include="$(MSBuildProjectDirectory)/../../third-party-licenses/SkyCD.Text.Encodings/**/*"
+                                    PackagePath="lib/$(TargetFramework)/third-party-licenses/SkyCD.Text.Encodings/" />
+            <TfmSpecificPackageFile Include="$(MSBuildProjectDirectory)/../../third-party-licenses/UTF.Unknown/**/*"
+                                    PackagePath="lib/$(TargetFramework)/third-party-licenses/UTF.Unknown/" />
             <TfmSpecificPackageFile Include="$(TargetDir)$(AssemblyName).deps.json;$(TargetDir)CommunityToolkit.Mvvm.dll;$(TargetDir)SkyCD.Text.Encodings.dll;$(TargetDir)UtfUnknown.dll;$(TargetDir)vCardLib.dll"
                                     PackagePath="lib/$(TargetFramework)/" />
         </ItemGroup>

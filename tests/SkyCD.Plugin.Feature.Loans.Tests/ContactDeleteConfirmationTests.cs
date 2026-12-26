@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.SDK.UI.Dialogs;
 using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Feature.Loans.Models;

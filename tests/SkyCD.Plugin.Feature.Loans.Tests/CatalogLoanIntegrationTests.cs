@@ -6,6 +6,7 @@ using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Plugin.Feature.Loans.Exceptions;
 using SkyCD.Plugin.Feature.Loans.Import;
 using SkyCD.Plugin.Feature.Loans.Models;
